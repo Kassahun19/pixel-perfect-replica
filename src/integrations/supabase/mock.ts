@@ -128,7 +128,7 @@ const SEED_SETTINGS = [
   {
     id: 1,
     name: "Ezana Academy",
-    tagline: "Learn without limits. Rise like Aksum.",
+    tagline: "Learn Without Limits. Unlock Your Potential.",
     description:
       "Ezana Academy is an Ethiopian online academy offering practical, high-quality courses in technology, data, design, mathematics, business and languages, taught by experienced instructors.",
     email: "hello@ezanaacademy.et",

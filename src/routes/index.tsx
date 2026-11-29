@@ -68,7 +68,8 @@ function Home() {
               <Sparkles className="h-3.5 w-3.5" /> Ethiopia's premium academy
             </span>
             <h1 className="mt-6 animate-fade-up text-5xl font-semibold leading-[1.05] [animation-delay:100ms] md:text-7xl">
-              Learn without limits. <span className="text-gold-gradient italic">Rise like Aksum.</span>
+              Learn Without Limits.{" "}
+              <span className="block text-gold-gradient italic">Unlock Your Potential.</span>
             </h1>
             <p className="mt-6 max-w-xl animate-fade-up text-lg text-deep-muted [animation-delay:200ms]">
               Build real skills in technology, data, design, maths, business and English, with lessons from
