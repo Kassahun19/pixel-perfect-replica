@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
 import { createMockSupabaseClient } from "@/integrations/supabase/mock";
+import { usePaymentsData } from "@/components/dashboard/PaymentsManager";
 import {
   buildCourseVideoStoragePath,
   formatDurationClock,
@@ -504,5 +506,31 @@ describe("VideoPlayer HTML5 Streaming UI", () => {
     expect(videoEl).not.toBeNull();
     expect(videoEl?.getAttribute("src")).toContain("/api/course-videos/stream/");
     expect(screen.getByLabelText("Video playback speed")).toBeInTheDocument();
+  });
+});
+
+describe("PaymentsManager & usePaymentsData course lookup safety", () => {
+  it("handles course lookup safely without throwing courses.map TypeError", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    // Simulate corrupted/non-array cache data in courses queries
+    qc.setQueryData(["public", "courses"], { unexpected: true });
+    qc.setQueryData(["courses", "payment-lookup"], null);
+
+    function Harness() {
+      const { payments } = usePaymentsData(true, "99999999-9999-4999-8999-999999999901");
+      return <div data-testid="payments-count">{payments.length}</div>;
+    }
+
+    render(
+      <QueryClientProvider client={qc}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("payments-count")).toBeInTheDocument();
+    });
   });
 });

@@ -31,7 +31,8 @@ export const Route = createFileRoute("/pro")({
 function Pro() {
   const { course } = Route.useSearch();
   const { user } = useAuth();
-  const { data: courses = [] } = useQuery(coursesQuery);
+  const { data: coursesRaw } = useQuery(coursesQuery);
+  const courses = Array.isArray(coursesRaw) ? coursesRaw : [];
   const target = courses.find((c) => c.slug === course);
 
   return (

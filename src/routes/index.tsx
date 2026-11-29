@@ -46,7 +46,8 @@ const TESTIMONIALS = [
 ];
 
 function Home() {
-  const { data: courses } = useSuspenseQuery(coursesQuery);
+  const { data: coursesRaw } = useSuspenseQuery(coursesQuery);
+  const courses = Array.isArray(coursesRaw) ? coursesRaw : [];
   const { data: stats } = useSuspenseQuery(statsQuery);
   const learnersLabel =
     stats.learnersCount >= 1000

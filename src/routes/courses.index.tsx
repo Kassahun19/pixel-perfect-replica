@@ -29,20 +29,20 @@ export const Route = createFileRoute("/courses/")({
 });
 
 function Courses() {
-  const { data: courses } = useSuspenseQuery(coursesQuery);
-  const { data: categories } = useSuspenseQuery(categoriesQuery);
+  const { data: coursesRaw } = useSuspenseQuery(coursesQuery);
+  const { data: categoriesRaw } = useSuspenseQuery(categoriesQuery);
+  const categories = Array.isArray(categoriesRaw) ? categoriesRaw : [];
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("all");
 
-  const filtered = useMemo(
-    () =>
-      courses.filter(
-        (c) =>
-          (cat === "all" || c.category?.slug === cat) &&
-          (q.trim() === "" || `${c.title} ${c.short_description}`.toLowerCase().includes(q.toLowerCase())),
-      ),
-    [courses, q, cat],
-  );
+  const filtered = useMemo(() => {
+    const courses = Array.isArray(coursesRaw) ? coursesRaw : [];
+    return courses.filter(
+      (c) =>
+        (cat === "all" || c.category?.slug === cat) &&
+        (q.trim() === "" || `${c.title} ${c.short_description}`.toLowerCase().includes(q.toLowerCase())),
+    );
+  }, [coursesRaw, q, cat]);
 
   return (
     <PublicLayout>

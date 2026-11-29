@@ -20,7 +20,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/lib/auth";
-import { coursesQuery } from "@/lib/queries";
 import { formatETB } from "@/lib/access";
 import { RECEIPT_BUCKET } from "@/lib/payment-info";
 import { downloadCsv, logAudit } from "@/lib/csv";
@@ -73,8 +72,23 @@ const SEED_COURSE_TITLES: Record<string, string> = {
   "22222222-2222-4222-8222-222222222201": "Basic Computer Skills",
 };
 
+type CourseLite = {
+  id: string;
+  title: string;
+  slug: string;
+};
+
 export function usePaymentsData(isStaff: boolean, userId: string | undefined) {
-  const { data: courses = [] } = useQuery(coursesQuery);
+  const coursesLookupQuery = useQuery({
+    queryKey: ["courses", "payment-lookup"],
+    enabled: !!userId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("courses").select("id,title,slug");
+      if (error) return [] as CourseLite[];
+      return Array.isArray(data) ? (data as CourseLite[]) : [];
+    },
+  });
 
   const paymentsQuery = useQuery({
     queryKey: ["payments", isStaff ? "all" : "mine", userId],
@@ -86,7 +100,7 @@ export function usePaymentsData(isStaff: boolean, userId: string | undefined) {
       }
       const { data, error } = await q;
       if (error) throw new Error(error.message);
-      return (data ?? []) as PaymentRow[];
+      return Array.isArray(data) ? (data as PaymentRow[]) : [];
     },
   });
 
@@ -98,14 +112,17 @@ export function usePaymentsData(isStaff: boolean, userId: string | undefined) {
         .from("profiles")
         .select("id,first_name,last_name,email,phone");
       if (error) throw new Error(error.message);
-      return (data ?? []) as ProfileLite[];
+      return Array.isArray(data) ? (data as ProfileLite[]) : [];
     },
   });
 
   const enriched = useMemo(() => {
-    const profileMap = new Map((profilesQuery.data ?? []).map((p) => [p.id, p]));
-    const courseMap = new Map(courses.map((c) => [c.id, c]));
-    return (paymentsQuery.data ?? []).map((p) => {
+    const safeProfiles = Array.isArray(profilesQuery.data) ? profilesQuery.data : [];
+    const safeCourses = Array.isArray(coursesLookupQuery.data) ? coursesLookupQuery.data : [];
+    const safePayments = Array.isArray(paymentsQuery.data) ? paymentsQuery.data : [];
+    const profileMap = new Map(safeProfiles.map((p) => [p.id, p]));
+    const courseMap = new Map(safeCourses.map((c) => [c.id, c]));
+    return safePayments.map((p) => {
       const prof = profileMap.get(p.user_id);
       const studentName = prof
         ? `${prof.first_name} ${prof.last_name}`.trim() || prof.email
@@ -121,7 +138,7 @@ export function usePaymentsData(isStaff: boolean, userId: string | undefined) {
         courseSlug: course?.slug,
       };
     });
-  }, [paymentsQuery.data, profilesQuery.data, courses]);
+  }, [paymentsQuery.data, profilesQuery.data, coursesLookupQuery.data]);
 
   return {
     payments: enriched,
