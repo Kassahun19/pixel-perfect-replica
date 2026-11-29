@@ -798,7 +798,10 @@ export async function authorizeAndResolvePlaybackUrl(
     .eq("id", resolvedCourseId)
     .maybeSingle();
 
-  const isStaff = auth.roles.includes("owner") || auth.roles.includes("admin");
+  const isStaff =
+    auth.roles.includes("owner") ||
+    auth.roles.includes("admin") ||
+    auth.roles.includes("instructor");
   const instructorId = course?.instructor_id ?? meta?.courseInstructorId ?? null;
   const isCourseInstructor = Boolean(instructorId && instructorId === auth.userId);
 

@@ -62,6 +62,16 @@ export async function checkCourseUnlockedForUser(
   if (!courseId || !userId) return false;
   if (isStaff || (instructorId && instructorId === userId)) return true;
 
+  try {
+    const { data: roleRows } = await sb.from("user_roles").select("role").eq("user_id", userId);
+    const roles = (roleRows ?? []).map((r) => r.role);
+    if (roles.includes("owner") || roles.includes("admin") || roles.includes("instructor")) {
+      return true;
+    }
+  } catch {
+    // Ignore role lookup errors
+  }
+
   const { data } = await sb
     .from("payments")
     .select("id")

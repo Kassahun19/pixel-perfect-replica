@@ -119,13 +119,15 @@ function Player() {
   const currentId = current?.id;
   const currentMeta = current ? videoMetaMap.get(current.id) : undefined;
   const currentLocked = current
-    ? user
-      ? currentMeta?.isFreePreview === true
-        ? false
-        : currentMeta?.isFreePreview === false && !unlocked
-          ? true
-          : isLessonLocked(activeIndex, { unlocked, signedIn: true })
-      : true
+    ? canViewDrafts || unlocked
+      ? false
+      : user
+        ? currentMeta?.isFreePreview === true
+          ? false
+          : currentMeta?.isFreePreview === false && !unlocked
+            ? true
+            : isLessonLocked(activeIndex, { unlocked, signedIn: true })
+        : true
     : true;
   const { data: completedLessons = [] } = useQuery({
     queryKey: ["lesson-progress", courseId, user?.id],

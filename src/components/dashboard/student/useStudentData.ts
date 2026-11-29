@@ -367,13 +367,17 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
     const classesById = new Map<string, ClassSection>(
       (workspace?.classes ?? []).map((c) => [c.id, c]),
     );
+    const { isStaff, roles } = useAuth();
+    const isCreatorStaff = isStaff || roles.includes("instructor");
     const enrolledCourseIdSet = new Set<string>([
       ...db.enrollments.map((e) => e.course_id),
       ...(workspace?.enrolledCourseIds ?? []),
+      ...(isCreatorStaff ? db.courses.map((c) => c.id) : []),
     ]);
     const paidCourseIdSet = new Set<string>([
       ...db.payments.filter((p) => p.status === "approved").map((p) => p.course_id),
       ...(workspace?.paidCourseIds ?? []),
+      ...(isCreatorStaff ? db.courses.map((c) => c.id) : []),
     ]);
     const completedLessonIdSet = new Set<string>(db.progress.map((p) => p.lesson_id));
     const myCourses = db.courses.filter(
@@ -401,7 +405,7 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
       parents,
       recipients,
     };
-  }, [db, user?.id, workspace]);
+  }, [db, user?.id, workspace, isStaff, roles]);
 
   const can = useCallback(
     (module: PermissionModule, action: PermissionAction) => {

@@ -20,19 +20,19 @@ export function buildCourseThumbnailPrompt(input: CourseThumbnailPromptInput): s
   const subjectDetails = [
     input.category?.trim(),
     input.shortDescription?.trim(),
-    input.description?.trim().slice(0, 180),
+    input.description?.trim().slice(0, 240),
   ]
     .filter(Boolean)
     .join(". ");
   const level = input.level?.trim() || "Beginner";
 
   return [
-    `Create a polished, high-resolution 16:9 widescreen editorial course thumbnail illustrating the subject "${title}".`,
-    subjectDetails ? `Course focus: ${subjectDetails}.` : "",
-    `Audience level: ${level}.`,
-    "Visual style: modern, refined educational photography or clean studio editorial illustration with a cohesive deep emerald green, warm burnished gold, and soft cream color palette inspired by contemporary Ethiopian craftsmanship and academic excellence.",
-    "Composition: clear central subject with balanced negative space, crisp studio lighting, rich depth of field, and vibrant yet refined contrast suitable for an e-learning catalog card.",
-    "Strict exclusions: no text, no letters, no numbers, no logos, no watermarks, and no UI chrome.",
+    `Create a masterpiece, ultra-high-resolution 16:9 professional course cover thumbnail design for "${title}".`,
+    subjectDetails ? `Course subject focus and core topics: ${subjectDetails}.` : "",
+    `Target learner level: ${level}.`,
+    "Visual style: Highly engaging, visually descriptive, premium editorial e-learning hero art with exquisite visual clarity, professional color harmony of deep emerald green, warm burnished gold, and sophisticated cream neutrals, cinematic studio lighting, and rich depth of field.",
+    "Composition: Centered balanced focal point with clean negative space, polished conceptual details, and compelling symbolic imagery directly representing the course topic.",
+    "Strict exclusions: No blurry elements, no random artifacts, no letters, no text, no watermarks, and no UI chrome.",
   ]
     .filter(Boolean)
     .join(" ");

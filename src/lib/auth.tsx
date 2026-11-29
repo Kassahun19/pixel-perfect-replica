@@ -82,7 +82,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       roles: sorted,
       primaryRole: sorted[0] ?? null,
-      isStaff: roles.includes("owner") || roles.includes("admin"),
+      isStaff:
+        roles.includes("owner") ||
+        roles.includes("admin") ||
+        roles.includes("instructor"),
       loading,
       hasRole: (r) => roles.includes(r),
       hasAnyRole: (rs) => rs.some((r) => roles.includes(r)),
