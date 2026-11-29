@@ -66,7 +66,12 @@ function getLiveSupabaseConfig(token: string): { url: string; anonKey: string } 
   return { url: url.replace(/\/+$/, ""), anonKey };
 }
 
-export async function cleanupOrphanedVideoObject(storagePath: string): Promise<void> {
+export const COURSE_VIDEO_CHUNK_BYTES = 5 * 1024 * 1024;
+
+export async function cleanupOrphanedVideoObject(
+  storagePath: string,
+  uploadId?: string | undefined,
+): Promise<void> {
   const token = await getVideoAuthToken();
   if (!token || !storagePath) return;
 
@@ -76,12 +81,14 @@ export async function cleanupOrphanedVideoObject(storagePath: string): Promise<v
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ storagePath }),
+    body: JSON.stringify(uploadId ? { storagePath, uploadId } : { storagePath }),
   }).catch(() => {});
 
-  const live = getLiveSupabaseConfig(token);
-  if (live) {
-    await supabase.storage.from(COURSE_VIDEOS_BUCKET).remove([storagePath]).catch(() => {});
+  if (!uploadId) {
+    const live = getLiveSupabaseConfig(token);
+    if (live) {
+      await supabase.storage.from(COURSE_VIDEOS_BUCKET).remove([storagePath]).catch(() => {});
+    }
   }
 }
 
@@ -158,8 +165,21 @@ async function uploadViaTusResumable(params: {
   });
 }
 
-async function uploadViaServerXhr(params: {
-  file: File;
+function createChunkUploadId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID().replace(/[^a-zA-Z0-9_-]/g, "");
+  }
+  return `upl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function sendChunkXhr(params: {
+  chunk: Blob;
+  chunkIndex: number;
+  totalChunks: number;
+  totalFileSize: number;
+  chunkOffset: number;
+  uploadId: string;
+  fileName: string;
   courseId: string;
   storagePath: string;
   mimeType: string;
@@ -167,11 +187,33 @@ async function uploadViaServerXhr(params: {
   token: string;
   onProgress?: ((p: VideoUploadProgress) => void) | undefined;
   signal?: AbortSignal | undefined;
-}): Promise<UploadedStorageVideo> {
-  const { file, courseId, storagePath, mimeType, lessonPosition, token, onProgress, signal } =
-    params;
+}): Promise<{
+  ok?: boolean;
+  completed?: boolean;
+  error?: string;
+  storagePath?: string;
+  videoRef?: string;
+  fileSize?: number;
+  mimeType?: string;
+}> {
+  const {
+    chunk,
+    chunkIndex,
+    totalChunks,
+    totalFileSize,
+    chunkOffset,
+    uploadId,
+    fileName,
+    courseId,
+    storagePath,
+    mimeType,
+    lessonPosition,
+    token,
+    onProgress,
+    signal,
+  } = params;
 
-  return new Promise<UploadedStorageVideo>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(new DOMException("Upload cancelled", "AbortError"));
       return;
@@ -180,34 +222,43 @@ async function uploadViaServerXhr(params: {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/course-videos/upload", true);
     xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-    xhr.setRequestHeader("Content-Type", mimeType);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("x-upload-mode", "chunk");
+    xhr.setRequestHeader("x-upload-id", uploadId);
+    xhr.setRequestHeader("x-chunk-index", String(chunkIndex));
+    xhr.setRequestHeader("x-total-chunks", String(totalChunks));
     xhr.setRequestHeader("x-course-id", courseId);
-    xhr.setRequestHeader("x-file-name", encodeURIComponent(file.name));
-    xhr.setRequestHeader("x-lesson-position", String(lessonPosition));
     xhr.setRequestHeader("x-storage-path", storagePath);
-
-    const onAbort = () => {
-      xhr.abort();
-      reject(new DOMException("Upload cancelled", "AbortError"));
-    };
+    xhr.setRequestHeader("x-file-name", encodeURIComponent(fileName));
+    xhr.setRequestHeader("x-file-size", String(totalFileSize));
+    xhr.setRequestHeader("x-file-mime", mimeType);
+    xhr.setRequestHeader("x-lesson-position", String(lessonPosition));
 
     const cleanup = () => {
       signal?.removeEventListener("abort", onAbort);
     };
 
+    const onAbort = () => {
+      xhr.abort();
+      cleanup();
+      reject(new DOMException("Upload cancelled", "AbortError"));
+    };
+
     signal?.addEventListener("abort", onAbort, { once: true });
 
     xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable && ev.total > 0) {
-        const percent = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
-        onProgress?.({ loaded: ev.loaded, total: ev.total, percent });
-      }
+      if (totalFileSize <= 0) return;
+      const chunkLoaded = ev.lengthComputable ? ev.loaded : chunk.size;
+      const cumulative = Math.min(totalFileSize, chunkOffset + chunkLoaded);
+      const percent = Math.min(99, Math.round((cumulative / totalFileSize) * 100));
+      onProgress?.({ loaded: cumulative, total: totalFileSize, percent });
     };
 
     xhr.onload = () => {
       cleanup();
       let payload: {
         ok?: boolean;
+        completed?: boolean;
         error?: string;
         storagePath?: string;
         videoRef?: string;
@@ -220,14 +271,14 @@ async function uploadViaServerXhr(params: {
         payload = null;
       }
 
-      if (xhr.status >= 200 && xhr.status < 300 && payload?.ok && payload.storagePath) {
-        onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
-        resolve({
-          storagePath: payload.storagePath,
-          videoRef: payload.videoRef ?? toStoredCourseVideoRef(payload.storagePath),
-          fileSize: payload.fileSize ?? file.size,
-          mimeType: payload.mimeType ?? mimeType,
-        });
+      if (xhr.status >= 200 && xhr.status < 300 && payload?.ok) {
+        const cumulative = Math.min(totalFileSize, chunkOffset + chunk.size);
+        const percent =
+          chunkIndex === totalChunks - 1
+            ? 100
+            : Math.min(99, Math.round((cumulative / Math.max(1, totalFileSize)) * 100));
+        onProgress?.({ loaded: cumulative, total: totalFileSize, percent });
+        resolve(payload);
       } else {
         reject(new Error(payload?.error || `Video upload failed (${xhr.status || "network"}).`));
       }
@@ -235,7 +286,7 @@ async function uploadViaServerXhr(params: {
 
     xhr.onerror = () => {
       cleanup();
-      reject(new Error("Network error while uploading video file."));
+      reject(new Error("Network error while uploading video chunk."));
     };
 
     xhr.onabort = () => {
@@ -243,8 +294,71 @@ async function uploadViaServerXhr(params: {
       reject(new DOMException("Upload cancelled", "AbortError"));
     };
 
-    xhr.send(file);
+    xhr.send(chunk);
   });
+}
+
+async function uploadViaChunkedServer(params: {
+  file: File;
+  courseId: string;
+  storagePath: string;
+  mimeType: string;
+  lessonPosition: number;
+  token: string;
+  onProgress?: ((p: VideoUploadProgress) => void) | undefined;
+  signal?: AbortSignal | undefined;
+}): Promise<UploadedStorageVideo> {
+  const { file, courseId, storagePath, mimeType, lessonPosition, token, onProgress, signal } =
+    params;
+
+  const totalChunks = Math.max(1, Math.ceil(file.size / COURSE_VIDEO_CHUNK_BYTES));
+  const uploadId = createChunkUploadId();
+  let lastPayload: {
+    storagePath?: string;
+    videoRef?: string;
+    fileSize?: number;
+    mimeType?: string;
+  } | null = null;
+
+  try {
+    for (let idx = 0; idx < totalChunks; idx += 1) {
+      if (signal?.aborted) {
+        throw new DOMException("Upload cancelled", "AbortError");
+      }
+
+      const start = idx * COURSE_VIDEO_CHUNK_BYTES;
+      const end = Math.min(file.size, start + COURSE_VIDEO_CHUNK_BYTES);
+      const chunk = file.slice(start, end, mimeType);
+
+      lastPayload = await sendChunkXhr({
+        chunk,
+        chunkIndex: idx,
+        totalChunks,
+        totalFileSize: file.size,
+        chunkOffset: start,
+        uploadId,
+        fileName: file.name,
+        courseId,
+        storagePath,
+        mimeType,
+        lessonPosition,
+        token,
+        onProgress,
+        signal,
+      });
+    }
+
+    onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
+    return {
+      storagePath: lastPayload?.storagePath ?? storagePath,
+      videoRef: lastPayload?.videoRef ?? toStoredCourseVideoRef(storagePath),
+      fileSize: lastPayload?.fileSize ?? file.size,
+      mimeType: lastPayload?.mimeType ?? mimeType,
+    };
+  } catch (err) {
+    await cleanupOrphanedVideoObject(storagePath, uploadId).catch(() => {});
+    throw err;
+  }
 }
 
 export async function uploadVideoFileToStorage(params: {
@@ -286,6 +400,8 @@ export async function uploadVideoFileToStorage(params: {
     error?: string;
     storagePath?: string;
     mimeType?: string;
+    supabaseTusEnabled?: boolean;
+    bucketMaxBytes?: number | null;
   } | null;
 
   if (!prepRes.ok || !prepJson?.ok || !prepJson.storagePath) {
@@ -295,27 +411,41 @@ export async function uploadVideoFileToStorage(params: {
   const storagePath = prepJson.storagePath;
   const resolvedMime = prepJson.mimeType || check.mimeType;
   const live = getLiveSupabaseConfig(token);
+  const withinBucketCap =
+    typeof prepJson.bucketMaxBytes !== "number" ||
+    prepJson.bucketMaxBytes <= 0 ||
+    params.file.size <= prepJson.bucketMaxBytes;
+  const canTrySupabaseTus = Boolean(live && prepJson.supabaseTusEnabled !== false && withinBucketCap);
 
-  if (live) {
-    await uploadViaTusResumable({
-      file: params.file,
-      storagePath,
-      mimeType: resolvedMime,
-      token,
-      supabaseUrl: live.url,
-      anonKey: live.anonKey,
-      onProgress: params.onProgress,
-      signal: params.signal,
-    });
-    return {
-      storagePath,
-      videoRef: toStoredCourseVideoRef(storagePath),
-      fileSize: params.file.size,
-      mimeType: resolvedMime,
-    };
+  if (canTrySupabaseTus && live) {
+    try {
+      await uploadViaTusResumable({
+        file: params.file,
+        storagePath,
+        mimeType: resolvedMime,
+        token,
+        supabaseUrl: live.url,
+        anonKey: live.anonKey,
+        onProgress: params.onProgress,
+        signal: params.signal,
+      });
+      return {
+        storagePath,
+        videoRef: toStoredCourseVideoRef(storagePath),
+        fileSize: params.file.size,
+        mimeType: resolvedMime,
+      };
+    } catch (err) {
+      if (params.signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+        throw err;
+      }
+      // Supabase direct TUS upload failed (e.g. bucket missing, RLS policy, or tier file cap):
+      // reset progress and seamlessly fall back to authenticated 5 MB chunked server upload.
+      params.onProgress?.({ loaded: 0, total: params.file.size, percent: 0 });
+    }
   }
 
-  return uploadViaServerXhr({
+  return uploadViaChunkedServer({
     file: params.file,
     courseId: params.courseId,
     storagePath,

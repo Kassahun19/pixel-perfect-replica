@@ -15,8 +15,10 @@ import {
   validateVideoFile,
 } from "@/lib/course-videos/utils";
 import {
+  appendVideoChunkToLocalStorage,
   authorizeAndResolvePlaybackUrl,
   authorizeCourseVideoManager,
+  cleanupPartialVideoChunks,
   clearVideoMetaCacheForTests,
   createSignedLocalStreamUrl,
   deleteStoredCourseVideo,
@@ -33,6 +35,7 @@ import {
   upsertVideoMetadata,
   verifyVideoStreamToken,
 } from "@/lib/course-videos/store.server";
+import { uploadVideoFileToStorage } from "@/lib/course-videos/api";
 import { VideoPlayer } from "@/components/dashboard/VideoPlayer";
 
 const createdStoragePaths: string[] = [];
@@ -258,6 +261,165 @@ describe("Course Video Server Storage, Authorization & Signed Range Streaming", 
 
     await deleteStoredCourseVideo(storagePath);
     expect(fs.existsSync(resolveSafeLocalVideoPath(storagePath))).toBe(false);
+  });
+
+  it("assembles multi-chunk uploads atomically, enforces maxBytes, and cleans up partial files", async () => {
+    const courseId = "course_chunk_00001";
+    const storagePath = buildCourseVideoStoragePath(courseId, 2, "Chunked Lecture.mp4", "chk01");
+    createdStoragePaths.push(storagePath);
+
+    const chunk1 = Buffer.from("CHUNK_ONE_");
+    const chunk2 = Buffer.from("CHUNK_TWO_");
+    const chunk3 = Buffer.from("CHUNK_THREE");
+    const expected = Buffer.concat([chunk1, chunk2, chunk3]);
+
+    const res1 = await appendVideoChunkToLocalStorage({
+      storagePath,
+      uploadId: "upload_session_01",
+      chunkIndex: 0,
+      totalChunks: 3,
+      chunkBytes: new Uint8Array(chunk1),
+      maxBytes: 1024 * 1024,
+    });
+    expect(res1.completed).toBe(false);
+    expect(res1.totalBytes).toBe(chunk1.byteLength);
+
+    const res2 = await appendVideoChunkToLocalStorage({
+      storagePath,
+      uploadId: "upload_session_01",
+      chunkIndex: 1,
+      totalChunks: 3,
+      chunkBytes: new Uint8Array(chunk2),
+      maxBytes: 1024 * 1024,
+    });
+    expect(res2.completed).toBe(false);
+    expect(res2.totalBytes).toBe(chunk1.byteLength + chunk2.byteLength);
+
+    const res3 = await appendVideoChunkToLocalStorage({
+      storagePath,
+      uploadId: "upload_session_01",
+      chunkIndex: 2,
+      totalChunks: 3,
+      chunkBytes: new Uint8Array(chunk3),
+      maxBytes: 1024 * 1024,
+    });
+    expect(res3.completed).toBe(true);
+    expect(res3.totalBytes).toBe(expected.byteLength);
+
+    const assembled = fs.readFileSync(resolveSafeLocalVideoPath(storagePath));
+    expect(assembled.equals(expected)).toBe(true);
+
+    // Reject oversized cumulative chunks and remove temp part file
+    const tempPath = buildCourseVideoStoragePath(courseId, 3, "Too Big.mp4", "chk02");
+    createdStoragePaths.push(tempPath);
+    await appendVideoChunkToLocalStorage({
+      storagePath: tempPath,
+      uploadId: "upload_session_02",
+      chunkIndex: 0,
+      totalChunks: 2,
+      chunkBytes: new Uint8Array(Buffer.alloc(20, 65)),
+      maxBytes: 30,
+    });
+    await expect(
+      appendVideoChunkToLocalStorage({
+        storagePath: tempPath,
+        uploadId: "upload_session_02",
+        chunkIndex: 1,
+        totalChunks: 2,
+        chunkBytes: new Uint8Array(Buffer.alloc(20, 66)),
+        maxBytes: 30,
+      }),
+    ).rejects.toThrow(/maximum file size limit/i);
+
+    cleanupPartialVideoChunks(tempPath);
+    expect(fs.existsSync(resolveSafeLocalVideoPath(tempPath))).toBe(false);
+  });
+
+  it("falls back to chunked server upload when direct Supabase bucket upload is unavailable", async () => {
+    const courseId = "course_fallback_001";
+    const storagePath = `${courseId}/lesson-001-fb-demo.mp4`;
+    const file = new File([new Uint8Array(1024)], "Basics of HTML- Part I.mp4", {
+      type: "video/mp4",
+    });
+
+    const originalFetch = globalThis.fetch;
+    const originalXhr = globalThis.XMLHttpRequest;
+
+    const sentChunkModes: string[] = [];
+
+    class MockXMLHttpRequest {
+      upload: { onprogress?: ((ev: ProgressEvent) => void) | null } = {};
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onabort: (() => void) | null = null;
+      status = 200;
+      responseText = "";
+      private headers: Record<string, string> = {};
+
+      open() {}
+      setRequestHeader(key: string, val: string) {
+        this.headers[key.toLowerCase()] = val;
+      }
+      abort() {
+        this.onabort?.();
+      }
+      send(body: Blob) {
+        sentChunkModes.push(this.headers["x-upload-mode"] ?? "");
+        this.upload.onprogress?.({
+          lengthComputable: true,
+          loaded: body.size,
+          total: body.size,
+        } as ProgressEvent);
+        this.responseText = JSON.stringify({
+          ok: true,
+          completed: true,
+          storagePath,
+          videoRef: toStoredCourseVideoRef(storagePath),
+          fileSize: file.size,
+          mimeType: "video/mp4",
+        });
+        this.onload?.();
+      }
+    }
+
+    vi.stubGlobal("XMLHttpRequest", MockXMLHttpRequest);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/course-videos/upload")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              storagePath,
+              mimeType: "video/mp4",
+              supabaseTusEnabled: false,
+              bucketMaxBytes: null,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return originalFetch(input);
+      }),
+    );
+
+    try {
+      const progressEvents: number[] = [];
+      const res = await uploadVideoFileToStorage({
+        courseId,
+        file,
+        lessonPosition: 1,
+        onProgress: (p) => progressEvents.push(p.percent),
+      });
+
+      expect(res.storagePath).toBe(storagePath);
+      expect(res.videoRef).toBe(toStoredCourseVideoRef(storagePath));
+      expect(sentChunkModes).toEqual(["chunk"]);
+      expect(progressEvents[progressEvents.length - 1]).toBe(100);
+    } finally {
+      vi.stubGlobal("XMLHttpRequest", originalXhr);
+      vi.stubGlobal("fetch", originalFetch);
+    }
   });
 
   it("enforces enrollment/payment unlock & published state when issuing playback URLs", async () => {

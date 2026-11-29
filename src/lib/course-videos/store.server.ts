@@ -61,7 +61,8 @@ interface VideoMetaStoreFile {
 }
 
 let cachedMeta: VideoMetaStoreFile | null = null;
-let bucketInitPromise: Promise<void> | null = null;
+let cachedBucketStatus: { ready: true; maxFileSizeBytes: number | null } | null = null;
+let bucketCheckInFlight: Promise<{ ready: boolean; maxFileSizeBytes: number | null }> | null = null;
 
 function loadMetaStore(): VideoMetaStoreFile {
   if (cachedMeta) return cachedMeta;
@@ -200,31 +201,82 @@ export function resolveSafeLocalVideoPath(storagePath: string): string {
   return resolved;
 }
 
-export async function ensureCourseVideosBucket(): Promise<boolean> {
+export interface CourseVideosBucketStatus {
+  ready: boolean;
+  maxFileSizeBytes: number | null;
+}
+
+export async function ensureCourseVideosBucket(): Promise<CourseVideosBucketStatus> {
   const supabaseUrl = process.env["SUPABASE_URL"];
   const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (!supabaseUrl || !serviceKey) return false;
+  if (!supabaseUrl || !serviceKey) {
+    return { ready: false, maxFileSizeBytes: null };
+  }
 
-  if (!bucketInitPromise) {
-    bucketInitPromise = (async () => {
+  if (cachedBucketStatus) {
+    return cachedBucketStatus;
+  }
+
+  if (!bucketCheckInFlight) {
+    bucketCheckInFlight = (async (): Promise<CourseVideosBucketStatus> => {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { error } = await supabaseAdmin.storage.createBucket(COURSE_VIDEOS_BUCKET, {
+
+        const firstCheck = await supabaseAdmin.storage.getBucket(COURSE_VIDEOS_BUCKET);
+        if (!firstCheck.error && firstCheck.data) {
+          const rawLimit = firstCheck.data.file_size_limit;
+          const maxFileSizeBytes =
+            typeof rawLimit === "number" && Number.isFinite(rawLimit) && rawLimit > 0
+              ? rawLimit
+              : null;
+          cachedBucketStatus = { ready: true, maxFileSizeBytes };
+          return cachedBucketStatus;
+        }
+
+        const primaryCreate = await supabaseAdmin.storage.createBucket(COURSE_VIDEOS_BUCKET, {
           public: false,
           fileSizeLimit: getMaxCourseVideoBytes(),
           allowedMimeTypes: [...SUPPORTED_VIDEO_MIME_TYPES, "application/octet-stream"],
         });
-        if (error && !/already exists|duplicate/i.test(error.message)) {
-          console.warn("[course-videos] createBucket warning:", error.message);
+
+        if (
+          primaryCreate.error &&
+          !/already exists|duplicate/i.test(primaryCreate.error.message)
+        ) {
+          // Retry with plan-default limits if project tier caps object file_size_limit or mime rules
+          const fallbackCreate = await supabaseAdmin.storage.createBucket(COURSE_VIDEOS_BUCKET, {
+            public: false,
+          });
+          if (
+            fallbackCreate.error &&
+            !/already exists|duplicate/i.test(fallbackCreate.error.message)
+          ) {
+            console.warn("[course-videos] createBucket warning:", fallbackCreate.error.message);
+          }
         }
+
+        const verifyCheck = await supabaseAdmin.storage.getBucket(COURSE_VIDEOS_BUCKET);
+        if (!verifyCheck.error && verifyCheck.data) {
+          const rawLimit = verifyCheck.data.file_size_limit;
+          const maxFileSizeBytes =
+            typeof rawLimit === "number" && Number.isFinite(rawLimit) && rawLimit > 0
+              ? rawLimit
+              : null;
+          cachedBucketStatus = { ready: true, maxFileSizeBytes };
+          return cachedBucketStatus;
+        }
+
+        return { ready: false, maxFileSizeBytes: null };
       } catch (err) {
-        console.warn("[course-videos] createBucket skipped:", err);
+        console.warn("[course-videos] createBucket check failed:", err);
+        return { ready: false, maxFileSizeBytes: null };
+      } finally {
+        bucketCheckInFlight = null;
       }
     })();
   }
 
-  await bucketInitPromise;
-  return true;
+  return bucketCheckInFlight;
 }
 
 export interface AuthContext {
@@ -471,13 +523,137 @@ export async function saveVideoBufferToLocalStorage(params: {
   return params.bytes.byteLength;
 }
 
+const VALID_UPLOAD_ID = /^[a-zA-Z0-9_-]{8,64}$/;
+const MAX_VIDEO_CHUNK_BYTES = 16 * 1024 * 1024;
+
+function resolveChunkTempPath(localPath: string, uploadId: string): string {
+  const safeId = uploadId.trim();
+  if (!VALID_UPLOAD_ID.test(safeId)) {
+    throw new Error("Invalid chunk upload session identifier.");
+  }
+  const partPath = path.resolve(`${localPath}.part.${safeId}`);
+  if (!partPath.startsWith(COURSE_VIDEOS_ROOT + path.sep)) {
+    throw new Error("Chunk temp path escapes allowed storage directory.");
+  }
+  return partPath;
+}
+
+export async function appendVideoChunkToLocalStorage(params: {
+  storagePath: string;
+  uploadId: string;
+  chunkIndex: number;
+  totalChunks: number;
+  chunkBytes: Uint8Array;
+  maxBytes?: number | undefined;
+}): Promise<{ completed: boolean; bytesWritten: number; totalBytes: number }> {
+  const maxBytes = params.maxBytes ?? getMaxCourseVideoBytes();
+  if (
+    !Number.isInteger(params.chunkIndex) ||
+    !Number.isInteger(params.totalChunks) ||
+    params.totalChunks < 1 ||
+    params.totalChunks > 2000 ||
+    params.chunkIndex < 0 ||
+    params.chunkIndex >= params.totalChunks
+  ) {
+    throw new Error("Invalid video chunk sequence parameters.");
+  }
+
+  if (params.chunkBytes.byteLength <= 0) {
+    throw new Error("Video chunk payload is empty.");
+  }
+  if (params.chunkBytes.byteLength > MAX_VIDEO_CHUNK_BYTES) {
+    throw new Error("Video chunk exceeds maximum per-request chunk size.");
+  }
+
+  const localPath = resolveSafeLocalVideoPath(params.storagePath);
+  const partPath = resolveChunkTempPath(localPath, params.uploadId);
+  fs.mkdirSync(path.dirname(localPath), { recursive: true });
+
+  if (params.chunkIndex === 0) {
+    if (params.chunkBytes.byteLength > maxBytes) {
+      const maxMb = Math.round(maxBytes / (1024 * 1024));
+      throw new Error(`Video exceeds the ${maxMb} MB maximum file size limit.`);
+    }
+    fs.writeFileSync(partPath, params.chunkBytes);
+  } else {
+    if (!fs.existsSync(partPath)) {
+      throw new Error("Upload session expired or received out-of-order chunk; please retry.");
+    }
+    const existingSize = fs.statSync(partPath).size;
+    if (existingSize + params.chunkBytes.byteLength > maxBytes) {
+      fs.unlinkSync(partPath);
+      const maxMb = Math.round(maxBytes / (1024 * 1024));
+      throw new Error(`Video exceeds the ${maxMb} MB maximum file size limit.`);
+    }
+    fs.appendFileSync(partPath, params.chunkBytes);
+  }
+
+  const totalBytes = fs.statSync(partPath).size;
+  if (totalBytes > maxBytes) {
+    fs.unlinkSync(partPath);
+    const maxMb = Math.round(maxBytes / (1024 * 1024));
+    throw new Error(`Video exceeds the ${maxMb} MB maximum file size limit.`);
+  }
+
+  if (params.chunkIndex === params.totalChunks - 1) {
+    if (totalBytes <= 0) {
+      if (fs.existsSync(partPath)) fs.unlinkSync(partPath);
+      throw new Error("Uploaded video file is empty.");
+    }
+    fs.renameSync(partPath, localPath);
+    return {
+      completed: true,
+      bytesWritten: params.chunkBytes.byteLength,
+      totalBytes,
+    };
+  }
+
+  return {
+    completed: false,
+    bytesWritten: params.chunkBytes.byteLength,
+    totalBytes,
+  };
+}
+
+export function cleanupPartialVideoChunks(
+  storagePath: string,
+  uploadId?: string | undefined,
+): void {
+  const localPath = resolveSafeLocalVideoPath(storagePath);
+  if (uploadId) {
+    const partPath = resolveChunkTempPath(localPath, uploadId);
+    if (fs.existsSync(partPath)) {
+      fs.unlinkSync(partPath);
+    }
+    return;
+  }
+
+  const dir = path.dirname(localPath);
+  if (!fs.existsSync(dir)) return;
+  const prefix = `${path.basename(localPath)}.part.`;
+  for (const entry of fs.readdirSync(dir)) {
+    if (entry.startsWith(prefix)) {
+      const candidate = path.resolve(dir, entry);
+      if (candidate.startsWith(COURSE_VIDEOS_ROOT + path.sep) && fs.existsSync(candidate)) {
+        fs.unlinkSync(candidate);
+      }
+    }
+  }
+}
+
 export async function mirrorLocalVideoToSupabaseBucket(params: {
   storagePath: string;
   mimeType: string;
 }): Promise<boolean> {
-  if (!(await ensureCourseVideosBucket())) return false;
+  const bucketStatus = await ensureCourseVideosBucket();
+  if (!bucketStatus.ready) return false;
   const localPath = resolveSafeLocalVideoPath(params.storagePath);
   if (!fs.existsSync(localPath)) return false;
+
+  const fileSize = fs.statSync(localPath).size;
+  if (bucketStatus.maxFileSizeBytes && fileSize > bucketStatus.maxFileSizeBytes) {
+    return false;
+  }
 
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -510,6 +686,7 @@ export async function deleteStoredCourseVideo(storagePath: string): Promise<void
     if (fs.existsSync(localPath)) {
       fs.unlinkSync(localPath);
     }
+    cleanupPartialVideoChunks(normalized);
     const dir = path.dirname(localPath);
     if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0) {
       fs.rmdirSync(dir);

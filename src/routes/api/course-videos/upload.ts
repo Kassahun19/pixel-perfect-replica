@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
+  appendVideoChunkToLocalStorage,
   authorizeCourseVideoManager,
+  cleanupPartialVideoChunks,
   deleteStoredCourseVideo,
   ensureCourseVideosBucket,
   mirrorLocalVideoToSupabaseBucket,
@@ -28,6 +30,7 @@ const prepareSchema = z.object({
 
 const deleteSchema = z.object({
   storagePath: z.string().min(10).max(300),
+  uploadId: z.string().min(8).max(64).optional(),
 });
 
 export const Route = createFileRoute("/api/course-videos/upload")({
@@ -61,7 +64,7 @@ export const Route = createFileRoute("/api/course-videos/upload")({
             return Response.json({ error: check.error }, { status: 400 });
           }
 
-          await ensureCourseVideosBucket();
+          const bucketStatus = await ensureCourseVideosBucket();
           const storagePath = buildCourseVideoStoragePath(
             parsed.data.courseId,
             parsed.data.lessonPosition,
@@ -75,6 +78,8 @@ export const Route = createFileRoute("/api/course-videos/upload")({
               storagePath,
               mimeType: check.mimeType,
               maxBytes: getMaxCourseVideoBytes(),
+              supabaseTusEnabled: bucketStatus.ready,
+              bucketMaxBytes: bucketStatus.maxFileSizeBytes,
               compatibilityNotice: check.compatibilityNotice ?? null,
             },
             { status: 200 },
@@ -93,6 +98,9 @@ export const Route = createFileRoute("/api/course-videos/upload")({
         if (!auth.ok) return auth.response;
 
         let createdStoragePath: string | null = null;
+        const uploadMode = request.headers.get("x-upload-mode")?.trim().toLowerCase() ?? "";
+        const uploadIdHeader = request.headers.get("x-upload-id")?.trim() ?? "";
+
         try {
           const maxBytes = getMaxCourseVideoBytes();
           const declaredSize = Number(request.headers.get("content-length") ?? "0");
@@ -104,6 +112,81 @@ export const Route = createFileRoute("/api/course-videos/upload")({
             Number(request.headers.get("x-lesson-position") ?? "1") || 1,
           );
           const requestedStoragePath = request.headers.get("x-storage-path")?.trim() ?? "";
+
+          if (uploadMode === "chunk") {
+            const chunkIndex = Number(request.headers.get("x-chunk-index") ?? "-1");
+            const totalChunks = Number(request.headers.get("x-total-chunks") ?? "0");
+            const declaredTotalSize = Number(request.headers.get("x-file-size") ?? "0");
+            const fileMimeHeader = (
+              request.headers.get("x-file-mime") ||
+              contentTypeHeader.split(";")[0] ||
+              ""
+            ).trim();
+
+            const check = validateVideoFile(
+              {
+                name: rawFilename,
+                type: fileMimeHeader,
+                size: declaredTotalSize > 0 ? declaredTotalSize : 1,
+              },
+              maxBytes,
+            );
+            if (!check.valid) {
+              return Response.json({ error: check.error }, { status: 400 });
+            }
+
+            if (
+              !requestedStoragePath ||
+              !VALID_COURSE_VIDEO_PATH.test(requestedStoragePath) ||
+              !requestedStoragePath.startsWith(`${courseIdHeader}/`)
+            ) {
+              return Response.json(
+                { error: "Invalid or missing x-storage-path for chunked upload." },
+                { status: 400 },
+              );
+            }
+
+            createdStoragePath = requestedStoragePath;
+            const chunkBytes = new Uint8Array(await request.arrayBuffer());
+            const chunkResult = await appendVideoChunkToLocalStorage({
+              storagePath: requestedStoragePath,
+              uploadId: uploadIdHeader,
+              chunkIndex,
+              totalChunks,
+              chunkBytes,
+              maxBytes,
+            });
+
+            if (!chunkResult.completed) {
+              return Response.json(
+                {
+                  ok: true,
+                  completed: false,
+                  chunkIndex,
+                  bytesReceived: chunkResult.totalBytes,
+                },
+                { status: 200 },
+              );
+            }
+
+            await mirrorLocalVideoToSupabaseBucket({
+              storagePath: requestedStoragePath,
+              mimeType: check.mimeType,
+            });
+
+            return Response.json(
+              {
+                ok: true,
+                completed: true,
+                bucket: COURSE_VIDEOS_BUCKET,
+                storagePath: requestedStoragePath,
+                videoRef: toStoredCourseVideoRef(requestedStoragePath),
+                fileSize: chunkResult.totalBytes,
+                mimeType: check.mimeType,
+              },
+              { status: 200 },
+            );
+          }
 
           if (contentTypeHeader.includes("multipart/form-data")) {
             const formData = await request.formData();
@@ -200,7 +283,15 @@ export const Route = createFileRoute("/api/course-videos/upload")({
           );
         } catch (err) {
           if (createdStoragePath) {
-            await deleteStoredCourseVideo(createdStoragePath).catch(() => {});
+            if (uploadMode === "chunk" && uploadIdHeader) {
+              try {
+                cleanupPartialVideoChunks(createdStoragePath, uploadIdHeader);
+              } catch {
+                // Ignore partial cleanup failure
+              }
+            } else {
+              await deleteStoredCourseVideo(createdStoragePath).catch(() => {});
+            }
           }
           return Response.json(
             { error: err instanceof Error ? err.message : "Could not upload video file." },
@@ -229,7 +320,11 @@ export const Route = createFileRoute("/api/course-videos/upload")({
         if (!auth.ok) return auth.response;
 
         try {
-          await deleteStoredCourseVideo(storagePath);
+          if (parsed.data.uploadId) {
+            cleanupPartialVideoChunks(storagePath, parsed.data.uploadId);
+          } else {
+            await deleteStoredCourseVideo(storagePath);
+          }
           return Response.json({ ok: true, deleted: storagePath }, { status: 200 });
         } catch (err) {
           return Response.json(
