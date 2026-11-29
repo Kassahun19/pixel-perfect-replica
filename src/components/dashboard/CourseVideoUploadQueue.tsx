@@ -40,21 +40,21 @@ export interface QueuedLessonVideo {
   durationSeconds: number | null;
   published: boolean;
   isFreePreview: boolean | null;
-  compatibilityNotice?: string;
+  compatibilityNotice?: string | undefined;
   status: QueuedVideoStatus;
   progress: number;
-  error?: string;
+  error?: string | undefined;
 }
 
 export async function processQueuedVideoUploads(params: {
   queue: QueuedLessonVideo[];
   setQueue: React.Dispatch<React.SetStateAction<QueuedLessonVideo[]>>;
   courseId: string;
-  courseStatus?: "draft" | "published" | "archived";
-  courseInstructorId?: string | null;
+  courseStatus?: "draft" | "published" | "archived" | undefined;
+  courseInstructorId?: string | null | undefined;
   startPosition: number;
   abortControllers: Map<string, AbortController>;
-  onlyItemId?: string;
+  onlyItemId?: string | undefined;
 }): Promise<{ succeeded: number; failed: number }> {
   const {
     queue,

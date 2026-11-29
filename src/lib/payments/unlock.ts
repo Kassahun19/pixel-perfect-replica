@@ -55,7 +55,7 @@ export async function checkCourseUnlockedForUser(
     courseId: string | undefined;
     userId: string | undefined;
     isStaff?: boolean;
-    instructorId?: string | null;
+    instructorId?: string | null | undefined;
   },
 ): Promise<boolean> {
   const { courseId, userId, isStaff, instructorId } = params;

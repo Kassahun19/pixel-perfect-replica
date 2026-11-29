@@ -72,7 +72,7 @@ export const getPublicCourse = createServerFn({ method: "GET" })
     const { data: c, error } = await sb
       .from("courses")
       .select(
-        "id,title,slug,short_description,description,image_url,level,duration_hours,objectives,categories(name,slug)",
+        "id,title,slug,short_description,description,image_url,level,duration_hours,objectives,instructor_id,categories(name,slug)",
       )
       .eq("slug", data.slug)
       .eq("status", "published")

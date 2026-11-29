@@ -23,11 +23,15 @@ const DATA_DIR = path.resolve(process.cwd(), ".data");
 const COURSE_VIDEOS_ROOT = path.resolve(DATA_DIR, "course-videos");
 const VIDEO_META_FILE = path.resolve(DATA_DIR, "course-video-meta.json");
 
-const EPHEMERAL_SIGNING_KEY = crypto.randomBytes(32).toString("hex");
+let ephemeralSigningKey: string | null = null;
 
 function getSigningKey(): string {
   const configured = process.env["VIDEO_SIGNING_SECRET"];
-  return configured && configured.trim().length >= 16 ? configured.trim() : EPHEMERAL_SIGNING_KEY;
+  if (configured && configured.trim().length >= 16) return configured.trim();
+
+  // Worker request handlers may generate random values, but module evaluation may not.
+  ephemeralSigningKey ??= crypto.randomBytes(32).toString("hex");
+  return ephemeralSigningKey;
 }
 
 export interface CourseVideoRecord {
@@ -46,8 +50,8 @@ export interface CourseVideoRecord {
   uploadedAt: string;
   published: boolean;
   isFreePreview: boolean | null;
-  courseStatus?: "draft" | "published" | "archived";
-  courseInstructorId?: string | null;
+  courseStatus?: "draft" | "published" | "archived" | undefined;
+  courseInstructorId?: string | null | undefined;
   createdAt: string;
   updatedAt: string;
 }

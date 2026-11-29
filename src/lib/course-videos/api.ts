@@ -92,8 +92,8 @@ async function uploadViaTusResumable(params: {
   token: string;
   supabaseUrl: string;
   anonKey: string;
-  onProgress?: (p: VideoUploadProgress) => void;
-  signal?: AbortSignal;
+  onProgress?: ((p: VideoUploadProgress) => void) | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<void> {
   const { file, storagePath, mimeType, token, supabaseUrl, anonKey, onProgress, signal } = params;
 
@@ -165,8 +165,8 @@ async function uploadViaServerXhr(params: {
   mimeType: string;
   lessonPosition: number;
   token: string;
-  onProgress?: (p: VideoUploadProgress) => void;
-  signal?: AbortSignal;
+  onProgress?: ((p: VideoUploadProgress) => void) | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<UploadedStorageVideo> {
   const { file, courseId, storagePath, mimeType, lessonPosition, token, onProgress, signal } =
     params;
@@ -251,8 +251,8 @@ export async function uploadVideoFileToStorage(params: {
   courseId: string;
   file: File;
   lessonPosition: number;
-  onProgress?: (p: VideoUploadProgress) => void;
-  signal?: AbortSignal;
+  onProgress?: ((p: VideoUploadProgress) => void) | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<UploadedStorageVideo> {
   const check = validateVideoFile(params.file);
   if (!check.valid) {
@@ -278,7 +278,7 @@ export async function uploadVideoFileToStorage(params: {
       fileSize: params.file.size,
       lessonPosition: params.lessonPosition,
     }),
-    signal: params.signal,
+    ...(params.signal ? { signal: params.signal } : {}),
   });
 
   const prepJson = (await prepRes.json().catch(() => null)) as {
@@ -329,8 +329,8 @@ export async function uploadVideoFileToStorage(params: {
 
 export async function attachUploadedVideoToCourse(params: {
   courseId: string;
-  courseStatus?: "draft" | "published" | "archived";
-  courseInstructorId?: string | null;
+  courseStatus?: "draft" | "published" | "archived" | undefined;
+  courseInstructorId?: string | null | undefined;
   file: File;
   lessonTitle: string;
   lessonDescription?: string;
@@ -339,8 +339,8 @@ export async function attachUploadedVideoToCourse(params: {
   durationSeconds: number | null;
   published?: boolean;
   isFreePreview?: boolean | null;
-  onProgress?: (p: VideoUploadProgress) => void;
-  signal?: AbortSignal;
+  onProgress?: ((p: VideoUploadProgress) => void) | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<{ lessonId: string; storagePath: string }> {
   const uploaded = await uploadVideoFileToStorage({
     courseId: params.courseId,
@@ -429,8 +429,8 @@ export async function replaceLessonVideoFile(params: {
   file: File;
   durationSeconds: number | null;
   oldStoragePath?: string | null;
-  onProgress?: (p: VideoUploadProgress) => void;
-  signal?: AbortSignal;
+  onProgress?: ((p: VideoUploadProgress) => void) | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<{ storagePath: string }> {
   const uploaded = await uploadVideoFileToStorage({
     courseId: params.courseId,
@@ -511,7 +511,7 @@ export async function fetchCourseVideoMetadata(
 ): Promise<CourseVideoMetadataItem[]> {
   const token = await getVideoAuthToken();
   const res = await fetch(`/api/course-videos/metadata?courseId=${encodeURIComponent(courseId)}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!res.ok) return [];
   const data = (await res.json().catch(() => null)) as { items?: CourseVideoMetadataItem[] } | null;
@@ -551,7 +551,7 @@ export async function deleteCourseLessonAndVideo(params: {
     )}`,
     {
       method: "DELETE",
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     },
   ).catch(() => {});
 }
@@ -578,7 +578,7 @@ export async function reorderCourseLessons(params: {
 
 export async function fetchAuthorizedLessonPlaybackUrl(params: {
   lessonId: string;
-  courseId?: string | null;
+  courseId?: string | null | undefined;
 }): Promise<{
   url: string;
   expiresIn: number | null;

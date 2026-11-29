@@ -16,7 +16,10 @@ export const Route = createFileRoute("/api/resources/$")({
           return new Response("Not found", { status: 404 });
         }
 
-        const body = file.body instanceof Buffer ? new Uint8Array(file.body) : file.body;
+        const body =
+          file.body instanceof Blob
+            ? new Uint8Array(await file.body.arrayBuffer())
+            : Uint8Array.from(file.body);
         return new Response(body, {
           status: 200,
           headers: {

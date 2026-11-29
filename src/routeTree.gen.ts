@@ -24,12 +24,18 @@ import { Route as CoursesSlugRouteImport } from './routes/courses.$slug'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardPaymentsRouteImport } from './routes/_authenticated/dashboard.payments'
 import { Route as ApiCourseCoversSplatRouteImport } from './routes/api/course-covers/$'
+import { Route as ApiCourseVideosMetadataRouteImport } from './routes/api/course-videos/metadata'
+import { Route as ApiCourseVideosPlayRouteImport } from './routes/api/course-videos/play'
+import { Route as ApiCourseVideosUploadRouteImport } from './routes/api/course-videos/upload'
 import { Route as ApiInstructorWorkspaceRouteImport } from './routes/api/instructor/workspace'
 import { Route as ApiOwnerUsersRouteImport } from './routes/api/owner/users'
 import { Route as ApiOwnerWorkspaceRouteImport } from './routes/api/owner/workspace'
 import { Route as ApiParentWorkspaceRouteImport } from './routes/api/parent/workspace'
+import { Route as ApiResourcesSplatRouteImport } from './routes/api/resources/$'
+import { Route as ApiResourcesUploadRouteImport } from './routes/api/resources/upload'
 import { Route as ApiStudentWorkspaceRouteImport } from './routes/api/student/workspace'
 import { Route as AuthenticatedDashboardLearnSlugRouteImport } from './routes/_authenticated/dashboard.learn.$slug'
+import { Route as ApiCourseVideosStreamSplatRouteImport } from './routes/api/course-videos/stream/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -108,6 +114,21 @@ const ApiCourseCoversSplatRoute = ApiCourseCoversSplatRouteImport.update({
   path: '/api/course-covers/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCourseVideosMetadataRoute = ApiCourseVideosMetadataRouteImport.update({
+  id: '/api/course-videos/metadata',
+  path: '/api/course-videos/metadata',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCourseVideosPlayRoute = ApiCourseVideosPlayRouteImport.update({
+  id: '/api/course-videos/play',
+  path: '/api/course-videos/play',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCourseVideosUploadRoute = ApiCourseVideosUploadRouteImport.update({
+  id: '/api/course-videos/upload',
+  path: '/api/course-videos/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInstructorWorkspaceRoute = ApiInstructorWorkspaceRouteImport.update({
   id: '/api/instructor/workspace',
   path: '/api/instructor/workspace',
@@ -128,6 +149,16 @@ const ApiParentWorkspaceRoute = ApiParentWorkspaceRouteImport.update({
   path: '/api/parent/workspace',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiResourcesSplatRoute = ApiResourcesSplatRouteImport.update({
+  id: '/api/resources/$',
+  path: '/api/resources/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiResourcesUploadRoute = ApiResourcesUploadRouteImport.update({
+  id: '/api/resources/upload',
+  path: '/api/resources/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStudentWorkspaceRoute = ApiStudentWorkspaceRouteImport.update({
   id: '/api/student/workspace',
   path: '/api/student/workspace',
@@ -138,6 +169,12 @@ const AuthenticatedDashboardLearnSlugRoute =
     id: '/learn/$slug',
     path: '/learn/$slug',
     getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const ApiCourseVideosStreamSplatRoute =
+  ApiCourseVideosStreamSplatRouteImport.update({
+    id: '/api/course-videos/stream/$',
+    path: '/api/course-videos/stream/$',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -154,13 +191,19 @@ export interface FileRoutesByFullPath {
   '/courses/': typeof CoursesIndexRoute
   '/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
   '/api/course-covers/$': typeof ApiCourseCoversSplatRoute
+  '/api/course-videos/metadata': typeof ApiCourseVideosMetadataRoute
+  '/api/course-videos/play': typeof ApiCourseVideosPlayRoute
+  '/api/course-videos/upload': typeof ApiCourseVideosUploadRoute
   '/api/instructor/workspace': typeof ApiInstructorWorkspaceRoute
   '/api/owner/users': typeof ApiOwnerUsersRoute
   '/api/owner/workspace': typeof ApiOwnerWorkspaceRoute
   '/api/parent/workspace': typeof ApiParentWorkspaceRoute
+  '/api/resources/$': typeof ApiResourcesSplatRoute
+  '/api/resources/upload': typeof ApiResourcesUploadRoute
   '/api/student/workspace': typeof ApiStudentWorkspaceRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/dashboard/learn/$slug': typeof AuthenticatedDashboardLearnSlugRoute
+  '/api/course-videos/stream/$': typeof ApiCourseVideosStreamSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -175,13 +218,19 @@ export interface FileRoutesByTo {
   '/courses': typeof CoursesIndexRoute
   '/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
   '/api/course-covers/$': typeof ApiCourseCoversSplatRoute
+  '/api/course-videos/metadata': typeof ApiCourseVideosMetadataRoute
+  '/api/course-videos/play': typeof ApiCourseVideosPlayRoute
+  '/api/course-videos/upload': typeof ApiCourseVideosUploadRoute
   '/api/instructor/workspace': typeof ApiInstructorWorkspaceRoute
   '/api/owner/users': typeof ApiOwnerUsersRoute
   '/api/owner/workspace': typeof ApiOwnerWorkspaceRoute
   '/api/parent/workspace': typeof ApiParentWorkspaceRoute
+  '/api/resources/$': typeof ApiResourcesSplatRoute
+  '/api/resources/upload': typeof ApiResourcesUploadRoute
   '/api/student/workspace': typeof ApiStudentWorkspaceRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/dashboard/learn/$slug': typeof AuthenticatedDashboardLearnSlugRoute
+  '/api/course-videos/stream/$': typeof ApiCourseVideosStreamSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -199,13 +248,19 @@ export interface FileRoutesById {
   '/courses/': typeof CoursesIndexRoute
   '/_authenticated/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
   '/api/course-covers/$': typeof ApiCourseCoversSplatRoute
+  '/api/course-videos/metadata': typeof ApiCourseVideosMetadataRoute
+  '/api/course-videos/play': typeof ApiCourseVideosPlayRoute
+  '/api/course-videos/upload': typeof ApiCourseVideosUploadRoute
   '/api/instructor/workspace': typeof ApiInstructorWorkspaceRoute
   '/api/owner/users': typeof ApiOwnerUsersRoute
   '/api/owner/workspace': typeof ApiOwnerWorkspaceRoute
   '/api/parent/workspace': typeof ApiParentWorkspaceRoute
+  '/api/resources/$': typeof ApiResourcesSplatRoute
+  '/api/resources/upload': typeof ApiResourcesUploadRoute
   '/api/student/workspace': typeof ApiStudentWorkspaceRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/dashboard/learn/$slug': typeof AuthenticatedDashboardLearnSlugRoute
+  '/api/course-videos/stream/$': typeof ApiCourseVideosStreamSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -223,13 +278,19 @@ export interface FileRouteTypes {
     | '/courses/'
     | '/dashboard/payments'
     | '/api/course-covers/$'
+    | '/api/course-videos/metadata'
+    | '/api/course-videos/play'
+    | '/api/course-videos/upload'
     | '/api/instructor/workspace'
     | '/api/owner/users'
     | '/api/owner/workspace'
     | '/api/parent/workspace'
+    | '/api/resources/$'
+    | '/api/resources/upload'
     | '/api/student/workspace'
     | '/dashboard/'
     | '/dashboard/learn/$slug'
+    | '/api/course-videos/stream/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -244,13 +305,19 @@ export interface FileRouteTypes {
     | '/courses'
     | '/dashboard/payments'
     | '/api/course-covers/$'
+    | '/api/course-videos/metadata'
+    | '/api/course-videos/play'
+    | '/api/course-videos/upload'
     | '/api/instructor/workspace'
     | '/api/owner/users'
     | '/api/owner/workspace'
     | '/api/parent/workspace'
+    | '/api/resources/$'
+    | '/api/resources/upload'
     | '/api/student/workspace'
     | '/dashboard'
     | '/dashboard/learn/$slug'
+    | '/api/course-videos/stream/$'
   id:
     | '__root__'
     | '/'
@@ -267,13 +334,19 @@ export interface FileRouteTypes {
     | '/courses/'
     | '/_authenticated/dashboard/payments'
     | '/api/course-covers/$'
+    | '/api/course-videos/metadata'
+    | '/api/course-videos/play'
+    | '/api/course-videos/upload'
     | '/api/instructor/workspace'
     | '/api/owner/users'
     | '/api/owner/workspace'
     | '/api/parent/workspace'
+    | '/api/resources/$'
+    | '/api/resources/upload'
     | '/api/student/workspace'
     | '/_authenticated/dashboard/'
     | '/_authenticated/dashboard/learn/$slug'
+    | '/api/course-videos/stream/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -289,11 +362,17 @@ export interface RootRouteChildren {
   CoursesSlugRoute: typeof CoursesSlugRoute
   CoursesIndexRoute: typeof CoursesIndexRoute
   ApiCourseCoversSplatRoute: typeof ApiCourseCoversSplatRoute
+  ApiCourseVideosMetadataRoute: typeof ApiCourseVideosMetadataRoute
+  ApiCourseVideosPlayRoute: typeof ApiCourseVideosPlayRoute
+  ApiCourseVideosUploadRoute: typeof ApiCourseVideosUploadRoute
   ApiInstructorWorkspaceRoute: typeof ApiInstructorWorkspaceRoute
   ApiOwnerUsersRoute: typeof ApiOwnerUsersRoute
   ApiOwnerWorkspaceRoute: typeof ApiOwnerWorkspaceRoute
   ApiParentWorkspaceRoute: typeof ApiParentWorkspaceRoute
+  ApiResourcesSplatRoute: typeof ApiResourcesSplatRoute
+  ApiResourcesUploadRoute: typeof ApiResourcesUploadRoute
   ApiStudentWorkspaceRoute: typeof ApiStudentWorkspaceRoute
+  ApiCourseVideosStreamSplatRoute: typeof ApiCourseVideosStreamSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -403,6 +482,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCourseCoversSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/course-videos/metadata': {
+      id: '/api/course-videos/metadata'
+      path: '/api/course-videos/metadata'
+      fullPath: '/api/course-videos/metadata'
+      preLoaderRoute: typeof ApiCourseVideosMetadataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/course-videos/play': {
+      id: '/api/course-videos/play'
+      path: '/api/course-videos/play'
+      fullPath: '/api/course-videos/play'
+      preLoaderRoute: typeof ApiCourseVideosPlayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/course-videos/upload': {
+      id: '/api/course-videos/upload'
+      path: '/api/course-videos/upload'
+      fullPath: '/api/course-videos/upload'
+      preLoaderRoute: typeof ApiCourseVideosUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/instructor/workspace': {
       id: '/api/instructor/workspace'
       path: '/api/instructor/workspace'
@@ -431,6 +531,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiParentWorkspaceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/resources/$': {
+      id: '/api/resources/$'
+      path: '/api/resources/$'
+      fullPath: '/api/resources/$'
+      preLoaderRoute: typeof ApiResourcesSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/resources/upload': {
+      id: '/api/resources/upload'
+      path: '/api/resources/upload'
+      fullPath: '/api/resources/upload'
+      preLoaderRoute: typeof ApiResourcesUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/student/workspace': {
       id: '/api/student/workspace'
       path: '/api/student/workspace'
@@ -444,6 +558,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/learn/$slug'
       preLoaderRoute: typeof AuthenticatedDashboardLearnSlugRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/api/course-videos/stream/$': {
+      id: '/api/course-videos/stream/$'
+      path: '/api/course-videos/stream/$'
+      fullPath: '/api/course-videos/stream/$'
+      preLoaderRoute: typeof ApiCourseVideosStreamSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -490,11 +611,17 @@ const rootRouteChildren: RootRouteChildren = {
   CoursesSlugRoute: CoursesSlugRoute,
   CoursesIndexRoute: CoursesIndexRoute,
   ApiCourseCoversSplatRoute: ApiCourseCoversSplatRoute,
+  ApiCourseVideosMetadataRoute: ApiCourseVideosMetadataRoute,
+  ApiCourseVideosPlayRoute: ApiCourseVideosPlayRoute,
+  ApiCourseVideosUploadRoute: ApiCourseVideosUploadRoute,
   ApiInstructorWorkspaceRoute: ApiInstructorWorkspaceRoute,
   ApiOwnerUsersRoute: ApiOwnerUsersRoute,
   ApiOwnerWorkspaceRoute: ApiOwnerWorkspaceRoute,
   ApiParentWorkspaceRoute: ApiParentWorkspaceRoute,
+  ApiResourcesSplatRoute: ApiResourcesSplatRoute,
+  ApiResourcesUploadRoute: ApiResourcesUploadRoute,
   ApiStudentWorkspaceRoute: ApiStudentWorkspaceRoute,
+  ApiCourseVideosStreamSplatRoute: ApiCourseVideosStreamSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
