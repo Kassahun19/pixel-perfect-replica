@@ -78,6 +78,13 @@ import {
   STATUS_BADGE,
   StatCard,
 } from "@/components/dashboard/ui";
+import { CourseLessonsManagerDialog } from "@/components/dashboard/CourseLessonsManagerDialog";
+import {
+  CourseVideoUploadQueue,
+  processQueuedVideoUploads,
+  type QueuedLessonVideo,
+} from "@/components/dashboard/CourseVideoUploadQueue";
+import { updateLessonVideoMetadata } from "@/lib/course-videos/api";
 import type { InstructorDataHandle } from "./useInstructorData";
 
 function slugify(val: string) {
@@ -125,12 +132,8 @@ export function InstructorCoursesModule({
   const [editing, setEditing] = useState<CourseRow | null>(null);
   const [rosterCourse, setRosterCourse] = useState<CourseRow | null>(null);
   const [lessonsCourse, setLessonsCourse] = useState<CourseRow | null>(null);
-  const [newLessonForm, setNewLessonForm] = useState({
-    title: "",
-    description: "",
-    duration_minutes: "15",
-    video_url: "",
-  });
+  const [videoQueue, setVideoQueue] = useState<QueuedLessonVideo[]>([]);
+  const videoAbortRef = useRef<Map<string, AbortController>>(new Map());
 
   const coverRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
@@ -183,6 +186,7 @@ export function InstructorCoursesModule({
     setEditing(course);
     setYoutubeVideos([]);
     setSelectedVideoIds([]);
+    setVideoQueue([]);
     setGeneratedPreview(undefined);
     const meta = course ? workspace?.courseMeta[course.id] : undefined;
     const globalKey =
@@ -536,6 +540,51 @@ export function InstructorCoursesModule({
             );
           }
         }
+
+        await updateLessonVideoMetadata({
+          action: "sync-course",
+          courseId: savedId,
+          courseStatus: safeStatus,
+          courseInstructorId: user.id,
+        }).catch(() => {});
+
+        const pendingUploads = videoQueue.filter(
+          (q) => q.status === "queued" || q.status === "error" || q.status === "cancelled",
+        );
+        if (pendingUploads.length > 0) {
+          const currentPos =
+            (maps.lessonsByCourse.get(savedId) ?? []).reduce(
+              (max, l) => Math.max(max, l.position),
+              0,
+            ) +
+            selected.length +
+            1;
+          const uploadRes = await processQueuedVideoUploads({
+            queue: videoQueue,
+            setQueue: setVideoQueue,
+            courseId: savedId,
+            courseStatus: safeStatus,
+            courseInstructorId: user.id,
+            startPosition: currentPos,
+            abortControllers: videoAbortRef.current,
+          });
+          if (uploadRes.failed > 0) {
+            await refreshAll();
+            toast.error(
+              `Course saved, but ${uploadRes.failed} video upload(s) failed. Retry failed uploads or close.`,
+            );
+            setEditing({
+              ...(editing ?? {
+                id: savedId,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              }),
+              ...payload,
+            });
+            return;
+          }
+        }
+
         await logAudit(
           editing ? "instructor_course_updated" : "instructor_course_created",
           "course",
@@ -554,58 +603,6 @@ export function InstructorCoursesModule({
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save course.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function addLessonToCourse(e: React.FormEvent) {
-    e.preventDefault();
-    if (!lessonsCourse || !newLessonForm.title.trim()) return;
-    setBusy(true);
-    try {
-      const existing = maps.lessonsByCourse.get(lessonsCourse.id) ?? [];
-      const nextPos = existing.reduce((max, l) => Math.max(max, l.position), 0) + 1;
-      const { data: created, error } = await supabase
-        .from("lessons")
-        .insert({
-          course_id: lessonsCourse.id,
-          title: newLessonForm.title.trim(),
-          description: newLessonForm.description.trim() || null,
-          position: nextPos,
-          duration_minutes: Math.max(1, Number(newLessonForm.duration_minutes) || 15),
-        })
-        .select("id")
-        .single();
-      if (error) throw new Error(error.message);
-
-      const videoUrl = safeHref(newLessonForm.video_url);
-      if (created && videoUrl) {
-        await supabase.from("lesson_media").insert({
-          lesson_id: created.id,
-          video_url: videoUrl,
-        });
-      }
-      await logAudit("lesson_added", "lesson", created?.id, { course_id: lessonsCourse.id });
-      setNewLessonForm({ title: "", description: "", duration_minutes: "15", video_url: "" });
-      await refreshAll("Lesson added to course");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not add lesson.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function deleteLesson(lessonId: string) {
-    setBusy(true);
-    try {
-      await supabase.from("lesson_media").delete().eq("lesson_id", lessonId);
-      const { error } = await supabase.from("lessons").delete().eq("id", lessonId);
-      if (error) throw new Error(error.message);
-      await logAudit("lesson_deleted", "lesson", lessonId);
-      await refreshAll("Lesson removed");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not delete lesson.");
     } finally {
       setBusy(false);
     }
@@ -1038,6 +1035,19 @@ export function InstructorCoursesModule({
               )}
             </div>
 
+            <CourseVideoUploadQueue
+              queue={videoQueue}
+              onChange={setVideoQueue}
+              courseId={editing?.id ?? null}
+              courseStatus={form.status}
+              courseInstructorId={user?.id ?? null}
+              nextPositionStart={
+                (editing ? (maps.lessonsByCourse.get(editing.id) ?? []).length : 0) + 1
+              }
+              disabled={busy}
+              onUploadedLesson={() => refreshAll()}
+            />
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>
                 Cancel
@@ -1111,90 +1121,13 @@ export function InstructorCoursesModule({
         </DialogContent>
       </Dialog>
 
-      {/* Course Lessons & Topics Organizer Dialog */}
-      <Dialog open={!!lessonsCourse} onOpenChange={(o) => !o && setLessonsCourse(null)}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Course Lessons & Topics — {lessonsCourse?.title}</DialogTitle>
-            <DialogDescription>
-              Organize lessons, topics, durations, and video links for this course.
-            </DialogDescription>
-          </DialogHeader>
-          {lessonsCourse && (
-            <div className="space-y-4">
-              <form className="space-y-3 rounded-xl border border-border p-3" onSubmit={(e) => void addLessonToCourse(e)}>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Add Lesson Topic
-                </p>
-                <div className="grid gap-2 sm:grid-cols-[1fr_110px]">
-                  <Input
-                    required
-                    placeholder="Lesson title"
-                    value={newLessonForm.title}
-                    onChange={(e) => setNewLessonForm((f) => ({ ...f, title: e.target.value }))}
-                  />
-                  <Input
-                    type="number"
-                    min={1}
-                    placeholder="Minutes"
-                    value={newLessonForm.duration_minutes}
-                    onChange={(e) =>
-                      setNewLessonForm((f) => ({ ...f, duration_minutes: e.target.value }))
-                    }
-                  />
-                </div>
-                <Input
-                  placeholder="Optional video URL (https://... or /videos/...)"
-                  value={newLessonForm.video_url}
-                  onChange={(e) => setNewLessonForm((f) => ({ ...f, video_url: e.target.value }))}
-                />
-                <Textarea
-                  rows={2}
-                  placeholder="Lesson notes / topic outline (optional)"
-                  value={newLessonForm.description}
-                  onChange={(e) => setNewLessonForm((f) => ({ ...f, description: e.target.value }))}
-                />
-                <Button type="submit" size="sm" variant="emerald" disabled={busy}>
-                  <Plus className="h-3.5 w-3.5" />
-                  Add Lesson
-                </Button>
-              </form>
-
-              <div className="space-y-2">
-                {(maps.lessonsByCourse.get(lessonsCourse.id) ?? []).map((lesson) => (
-                  <div
-                    key={lesson.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">
-                        {lesson.position}. {lesson.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {lesson.duration_minutes} min
-                        {lesson.description ? ` · ${lesson.description}` : ""}
-                      </p>
-                    </div>
-                    <ConfirmButton
-                      title="Delete Lesson?"
-                      description={`Remove "${lesson.title}" from this course?`}
-                      onConfirm={() => void deleteLesson(lesson.id)}
-                      trigger={
-                        <Button type="button" variant="ghost" size="sm" aria-label="Delete lesson">
-                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                        </Button>
-                      }
-                    />
-                  </div>
-                ))}
-                {(maps.lessonsByCourse.get(lessonsCourse.id) ?? []).length === 0 && (
-                  <p className="text-center text-xs text-muted-foreground">No lessons added yet.</p>
-                )}
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <CourseLessonsManagerDialog
+        course={lessonsCourse}
+        lessons={lessonsCourse ? (maps.lessonsByCourse.get(lessonsCourse.id) ?? []) : []}
+        open={!!lessonsCourse}
+        onOpenChange={(o) => !o && setLessonsCourse(null)}
+        onRefresh={refreshAll}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   GraduationCap,
+  Loader2,
   Maximize2,
   Minimize2,
   Pause,
@@ -58,9 +59,23 @@ function FilePlayer({
   fallbackUrl?: string | null | undefined;
 }) {
   const [src, setSrc] = useState(url);
+  const [loading, setLoading] = useState(true);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const ref = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    setSrc(url);
+    setFailed(false);
+    setLoading(true);
+  }, [url]);
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    v.playbackRate = playbackRate;
+  }, [playbackRate, src, attempt]);
 
   useEffect(() => {
     const v = ref.current;
@@ -84,6 +99,7 @@ function FilePlayer({
           onClick={() => {
             setSrc(url);
             setFailed(false);
+            setLoading(true);
             setAttempt((a) => a + 1);
           }}
         >
@@ -94,24 +110,57 @@ function FilePlayer({
   }
 
   return (
-    <video
-      ref={ref}
-      key={`${src}-${attempt}`}
-      src={src}
-      title={title}
-      controls
-      playsInline
-      preload="metadata"
-      autoPlay={autoPlay}
-      controlsList="nodownload noremoteplayback"
-      disablePictureInPicture
-      onContextMenu={(e) => e.preventDefault()}
-      onError={() => {
-        if (fallbackUrl && src !== fallbackUrl) setSrc(fallbackUrl);
-        else setFailed(true);
-      }}
-      className="aspect-video w-full bg-deep"
-    />
+    <div className="group relative aspect-video w-full overflow-hidden bg-deep">
+      {loading && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-deep/75 text-xs text-deep-muted">
+          <div className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-white">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" />
+            <span>Loading video stream…</span>
+          </div>
+        </div>
+      )}
+      <div className="absolute right-2.5 top-2.5 z-20 opacity-90 transition-opacity group-hover:opacity-100">
+        <select
+          aria-label="Video playback speed"
+          value={playbackRate}
+          onChange={(e) => {
+            const nextRate = Number(e.target.value) || 1;
+            setPlaybackRate(nextRate);
+            if (ref.current) ref.current.playbackRate = nextRate;
+          }}
+          className="h-7 rounded-md border border-white/20 bg-black/70 px-2 text-[11px] font-semibold text-white backdrop-blur-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold"
+        >
+          {PLAYBACK_RATES.map((rate) => (
+            <option key={rate} value={rate}>
+              {rate}× speed
+            </option>
+          ))}
+        </select>
+      </div>
+      <video
+        ref={ref}
+        key={`${src}-${attempt}`}
+        src={src}
+        title={title}
+        controls
+        playsInline
+        preload="metadata"
+        autoPlay={autoPlay}
+        controlsList="nodownload noremoteplayback"
+        disablePictureInPicture
+        onContextMenu={(e) => e.preventDefault()}
+        onLoadedData={() => setLoading(false)}
+        onCanPlay={() => setLoading(false)}
+        onWaiting={() => setLoading(true)}
+        onPlaying={() => setLoading(false)}
+        onError={() => {
+          setLoading(false);
+          if (fallbackUrl && src !== fallbackUrl) setSrc(fallbackUrl);
+          else setFailed(true);
+        }}
+        className="h-full w-full bg-deep"
+      />
+    </div>
   );
 }
 

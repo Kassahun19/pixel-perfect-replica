@@ -82,6 +82,13 @@ import {
   STATUS_BADGE,
   StatCard,
 } from "@/components/dashboard/ui";
+import { CourseLessonsManagerDialog } from "@/components/dashboard/CourseLessonsManagerDialog";
+import {
+  CourseVideoUploadQueue,
+  processQueuedVideoUploads,
+  type QueuedLessonVideo,
+} from "@/components/dashboard/CourseVideoUploadQueue";
+import { updateLessonVideoMetadata } from "@/lib/course-videos/api";
 import type { OwnerDataHandle } from "./useOwnerData";
 
 function slugify(val: string) {
@@ -133,6 +140,9 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [loadingYt, setLoadingYt] = useState(false);
   const [syncingYt, setSyncingYt] = useState(false);
+  const [lessonsCourse, setLessonsCourse] = useState<CourseRow | null>(null);
+  const [videoQueue, setVideoQueue] = useState<QueuedLessonVideo[]>([]);
+  const videoAbortRef = useRef<Map<string, AbortController>>(new Map());
 
   const instructors = useMemo(
     () => db.profiles.filter((p) => (maps.rolesByUser.get(p.id) ?? []).includes("instructor")),
@@ -155,6 +165,7 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
     setEditing(course);
     setYoutubeVideos([]);
     setSelectedVideoIds([]);
+    setVideoQueue([]);
     setGeneratedPreview(undefined);
     const meta = course ? workspace?.courseMeta[course.id] : undefined;
     const globalKey = localStorage.getItem("ezana_yt_key_global") ?? "";
@@ -471,6 +482,50 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
             })),
           );
         }
+
+        await updateLessonVideoMetadata({
+          action: "sync-course",
+          courseId: savedId,
+          courseStatus: payload.status,
+          courseInstructorId: payload.instructor_id,
+        }).catch(() => {});
+
+        const pendingUploads = videoQueue.filter(
+          (q) => q.status === "queued" || q.status === "error" || q.status === "cancelled",
+        );
+        if (pendingUploads.length > 0) {
+          const currentPos =
+            (maps.lessonsByCourse.get(savedId) ?? []).reduce(
+              (max, l) => Math.max(max, l.position),
+              0,
+            ) +
+            selectedVideos.length +
+            1;
+          const uploadRes = await processQueuedVideoUploads({
+            queue: videoQueue,
+            setQueue: setVideoQueue,
+            courseId: savedId,
+            courseStatus: payload.status,
+            courseInstructorId: payload.instructor_id,
+            startPosition: currentPos,
+            abortControllers: videoAbortRef.current,
+          });
+          if (uploadRes.failed > 0) {
+            await refreshAll();
+            toast.error(
+              `Course saved, but ${uploadRes.failed} video upload(s) failed. Retry failed uploads or close.`,
+            );
+            setEditing({
+              ...(editing ?? {
+                id: savedId,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              }),
+              ...payload,
+            });
+            return;
+          }
+        }
       }
 
       await logAudit(editing ? "course_updated" : "course_created", "course", savedId, {
@@ -492,6 +547,12 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
       toast.error(error.message);
       return;
     }
+    await updateLessonVideoMetadata({
+      action: "sync-course",
+      courseId: course.id,
+      courseStatus: status,
+      courseInstructorId: course.instructor_id,
+    }).catch(() => {});
     await logAudit(`course_${status}`, "course", course.id, { title: course.title });
     await refreshAll(`Course marked ${status}`);
   }
@@ -588,6 +649,13 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
                   <div className="mt-4 flex flex-wrap gap-2">
                     {can("courses", "edit") && (
                       <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setLessonsCourse(course)}
+                        >
+                          <PlayCircle className="h-3.5 w-3.5" /> Lessons ({lessons})
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -880,6 +948,22 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
               )}
             </div>
 
+            {/* Local Computer Video Upload Queue */}
+            <div className="sm:col-span-2">
+              <CourseVideoUploadQueue
+                queue={videoQueue}
+                onChange={setVideoQueue}
+                courseId={editing?.id ?? null}
+                courseStatus={form.status}
+                courseInstructorId={form.instructor_id || null}
+                nextPositionStart={
+                  (editing ? (maps.lessonsByCourse.get(editing.id) ?? []).length : 0) + 1
+                }
+                disabled={busy}
+                onUploadedLesson={() => refreshAll()}
+              />
+            </div>
+
             <DialogFooter className="sm:col-span-2">
               <Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>
                 Cancel
@@ -891,6 +975,14 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
           </form>
         </DialogContent>
       </Dialog>
+
+      <CourseLessonsManagerDialog
+        course={lessonsCourse}
+        lessons={lessonsCourse ? (maps.lessonsByCourse.get(lessonsCourse.id) ?? []) : []}
+        open={!!lessonsCourse}
+        onOpenChange={(o) => !o && setLessonsCourse(null)}
+        onRefresh={refreshAll}
+      />
     </div>
   );
 }

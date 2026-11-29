@@ -18,6 +18,11 @@ import { courseQuery } from "@/lib/queries";
 import { useAuth } from "@/lib/auth";
 import { isFreeLesson, isLessonLocked } from "@/lib/access";
 import { checkCourseUnlockedForUser, subscribeToUserPaymentUnlocks } from "@/lib/payments/unlock";
+import {
+  fetchAuthorizedLessonPlaybackUrl,
+  fetchCourseVideoMetadata,
+} from "@/lib/course-videos/api";
+import { parseStoredCourseVideoPath } from "@/lib/course-videos/utils";
 import { replaceChannelBranding } from "@/lib/youtube";
 import { filterAndSortLessons, type LessonAccessFilter } from "@/lib/syllabus";
 import { Button } from "@/components/ui/button";
@@ -83,15 +88,44 @@ function Player() {
     }
   }, [initialLessonId]);
 
-  const lessons = useMemo(() => data?.lessons ?? [], [data?.lessons]);
+  const { data: videoMetaList = [] } = useQuery({
+    queryKey: ["course-video-meta", courseId],
+    enabled: !!courseId,
+    staleTime: 10_000,
+    queryFn: () => fetchCourseVideoMetadata(courseId!),
+  });
+
+  const videoMetaMap = useMemo(
+    () => new Map(videoMetaList.map((m) => [m.lessonId, m])),
+    [videoMetaList],
+  );
+
+  const isCourseInstructor = Boolean(
+    user?.id && data?.course.instructor_id && data.course.instructor_id === user.id,
+  );
+  const canViewDrafts = isStaff || isCourseInstructor;
+
+  const lessons = useMemo(() => {
+    const raw = data?.lessons ?? [];
+    if (canViewDrafts) return raw;
+    return raw.filter((l) => videoMetaMap.get(l.id)?.published !== false);
+  }, [canViewDrafts, data?.lessons, videoMetaMap]);
+
   const activeIndex = Math.max(
     0,
     lessons.findIndex((l) => l.id === activeId),
   );
   const current = lessons[activeIndex] ?? lessons[0];
   const currentId = current?.id;
+  const currentMeta = current ? videoMetaMap.get(current.id) : undefined;
   const currentLocked = current
-    ? isLessonLocked(activeIndex, { unlocked, signedIn: !!user })
+    ? user
+      ? currentMeta?.isFreePreview === true
+        ? false
+        : currentMeta?.isFreePreview === false && !unlocked
+          ? true
+          : isLessonLocked(activeIndex, { unlocked, signedIn: true })
+      : true
     : true;
   const { data: completedLessons = [] } = useQuery({
     queryKey: ["lesson-progress", courseId, user?.id],
@@ -157,17 +191,27 @@ function Player() {
   }
 
   const { data: video, isLoading: videoLoading } = useQuery({
-    queryKey: ["video", current?.id, unlocked],
+    queryKey: ["video", current?.id, unlocked, courseId],
     enabled: !!current && !currentLocked,
     staleTime: 0,
     refetchOnWindowFocus: true,
     queryFn: async () => {
-      const { data: m } = await supabase
-        .from("lesson_media")
-        .select("video_url")
-        .eq("lesson_id", current!.id)
-        .maybeSingle();
-      return m?.video_url?.trim() || null;
+      try {
+        const resolved = await fetchAuthorizedLessonPlaybackUrl({
+          lessonId: current!.id,
+          courseId,
+        });
+        return resolved.url;
+      } catch {
+        const { data: m } = await supabase
+          .from("lesson_media")
+          .select("video_url")
+          .eq("lesson_id", current!.id)
+          .maybeSingle();
+        const rawUrl = m?.video_url?.trim() || null;
+        if (!rawUrl || parseStoredCourseVideoPath(rawUrl)) return null;
+        return rawUrl;
+      }
     },
   });
 
@@ -301,13 +345,27 @@ function Player() {
         <ol className="divide-y divide-border">
           {visiblePlaylist.length > 0 ? (
             visiblePlaylist.map((l) => {
-              const locked = isLessonLocked(l.originalIndex, { unlocked, signedIn: !!user });
+              const lessonMeta = videoMetaMap.get(l.id);
+              const locked = !user
+                ? true
+                : lessonMeta?.isFreePreview === true
+                  ? false
+                  : lessonMeta?.isFreePreview === false && !unlocked
+                    ? true
+                    : isLessonLocked(l.originalIndex, { unlocked, signedIn: true });
               const inner = (
                 <>
                   <span className="w-6 shrink-0 text-xs font-bold tabular-nums text-primary">
                     {String(l.originalIndex + 1).padStart(2, "0")}
                   </span>
-                  <span className="line-clamp-2 flex-1 text-sm font-medium">{l.title}</span>
+                  <div className="min-w-0 flex-1">
+                    {lessonMeta?.moduleTitle ? (
+                      <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {lessonMeta.moduleTitle}
+                      </span>
+                    ) : null}
+                    <span className="line-clamp-2 text-sm font-medium">{l.title}</span>
+                  </div>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                     {l.duration_minutes > 0 ? `${l.duration_minutes} min` : "< 1 min"}
                   </span>

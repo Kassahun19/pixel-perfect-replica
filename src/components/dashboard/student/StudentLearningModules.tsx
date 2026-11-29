@@ -24,6 +24,12 @@ import { formatETB, FREE_LESSON_LIMIT, isFreeLesson, isLessonLocked } from "@/li
 import { paginateRows } from "@/lib/owner/logic";
 import type { CourseRow, LessonRow } from "@/lib/owner/types";
 import { replaceChannelBranding } from "@/lib/youtube";
+import {
+  fetchAuthorizedLessonPlaybackUrl,
+  fetchCourseVideoMetadata,
+  type CourseVideoMetadataItem,
+} from "@/lib/course-videos/api";
+import { parseStoredCourseVideoPath } from "@/lib/course-videos/utils";
 import type { StudentSubmenuId } from "@/lib/student/types";
 import { CourseThumbnail } from "@/components/site/CourseThumbnail";
 import { Badge } from "@/components/ui/badge";
@@ -752,10 +758,29 @@ export function StudentContinueLearningModule({
     maps.myCourses[0] ??
     null;
 
-  const lessons = useMemo<LessonRow[]>(
-    () => (activeCourse ? (maps.lessonsByCourse.get(activeCourse.id) ?? []) : []),
-    [activeCourse, maps.lessonsByCourse],
+  const [videoMetaMap, setVideoMetaMap] = useState<Map<string, CourseVideoMetadataItem>>(
+    new Map(),
   );
+
+  useEffect(() => {
+    let active = true;
+    if (!activeCourse) {
+      setVideoMetaMap(new Map());
+      return undefined;
+    }
+    void fetchCourseVideoMetadata(activeCourse.id).then((items) => {
+      if (!active) return;
+      setVideoMetaMap(new Map(items.map((m) => [m.lessonId, m])));
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeCourse]);
+
+  const lessons = useMemo<LessonRow[]>(() => {
+    const raw = activeCourse ? (maps.lessonsByCourse.get(activeCourse.id) ?? []) : [];
+    return raw.filter((l) => videoMetaMap.get(l.id)?.published !== false);
+  }, [activeCourse, maps.lessonsByCourse, videoMetaMap]);
 
   const recommendedLesson = useMemo(() => {
     if (!lessons.length) return null;
@@ -769,8 +794,13 @@ export function StudentContinueLearningModule({
     ? Math.max(0, lessons.findIndex((l) => l.id === recommendedLesson.id))
     : 0;
   const unlocked = activeCourse ? maps.paidCourseIdSet.has(activeCourse.id) : false;
+  const activeMeta = recommendedLesson ? videoMetaMap.get(recommendedLesson.id) : undefined;
   const isLocked = recommendedLesson
-    ? isLessonLocked(activeIndex, { unlocked, signedIn: true })
+    ? activeMeta?.isFreePreview === true
+      ? false
+      : activeMeta?.isFreePreview === false && !unlocked
+        ? true
+        : isLessonLocked(activeIndex, { unlocked, signedIn: true })
     : false;
   const isComplete = recommendedLesson
     ? maps.completedLessonIdSet.has(recommendedLesson.id)
@@ -788,13 +818,25 @@ export function StudentContinueLearningModule({
     setVideoLoading(true);
     void (async () => {
       try {
+        try {
+          const resolved = await fetchAuthorizedLessonPlaybackUrl({
+            lessonId: recommendedLesson.id,
+            courseId: activeCourse?.id,
+          });
+          if (!active) return;
+          setVideoUrl(resolved.url);
+          return;
+        } catch {
+          // Fall back only to non-internal external/bundled URLs
+        }
         const { data: media } = await supabase
           .from("lesson_media")
           .select("video_url")
           .eq("lesson_id", recommendedLesson.id)
           .maybeSingle();
         if (!active) return;
-        setVideoUrl(media?.video_url?.trim() || null);
+        const rawUrl = media?.video_url?.trim() || null;
+        setVideoUrl(rawUrl && !parseStoredCourseVideoPath(rawUrl) ? rawUrl : null);
       } catch {
         if (!active) return;
         setVideoUrl(null);
@@ -805,7 +847,7 @@ export function StudentContinueLearningModule({
     return () => {
       active = false;
     };
-  }, [isLocked, recommendedLesson, unlocked]);
+  }, [activeCourse?.id, isLocked, recommendedLesson, unlocked]);
 
   const nextLesson = lessons[activeIndex + 1] ?? null;
 

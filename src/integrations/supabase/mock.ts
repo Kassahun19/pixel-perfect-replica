@@ -7,6 +7,9 @@ const STORAGE_SESSION_KEY = "ezana_mock_session";
 const STORAGE_USERS_KEY = "ezana_mock_users";
 const STORAGE_PAYMENTS_KEY = "ezana_mock_payments";
 const STORAGE_ENROLLMENTS_KEY = "ezana_mock_enrollments";
+const STORAGE_COURSES_KEY = "ezana_mock_courses";
+const STORAGE_LESSONS_KEY = "ezana_mock_lessons";
+const STORAGE_LESSON_MEDIA_KEY = "ezana_mock_lesson_media";
 
 const SEED_CATEGORIES = [
   {
@@ -374,6 +377,28 @@ function ensureEnrollmentsLoaded(): void {
   }
 }
 
+function ensureCurriculumLoaded(): void {
+  if (typeof window === "undefined") return;
+  const savedCourses = readStorage<Row[]>(STORAGE_COURSES_KEY);
+  if (savedCourses !== null) {
+    tables["courses"] = savedCourses;
+  } else {
+    writeStorage(STORAGE_COURSES_KEY, tables["courses"]);
+  }
+  const savedLessons = readStorage<Row[]>(STORAGE_LESSONS_KEY);
+  if (savedLessons !== null) {
+    tables["lessons"] = savedLessons;
+  } else {
+    writeStorage(STORAGE_LESSONS_KEY, tables["lessons"]);
+  }
+  const savedMedia = readStorage<Row[]>(STORAGE_LESSON_MEDIA_KEY);
+  if (savedMedia !== null) {
+    tables["lesson_media"] = savedMedia;
+  } else {
+    writeStorage(STORAGE_LESSON_MEDIA_KEY, tables["lesson_media"]);
+  }
+}
+
 function makeSession(u: StoredMockUser): Session {
   const now = Math.floor(Date.now() / 1000);
   const user: User = {
@@ -477,6 +502,9 @@ class MockQueryBuilder {
     if (table === "enrollments") {
       ensureEnrollmentsLoaded();
     }
+    if (table === "courses" || table === "lessons" || table === "lesson_media") {
+      ensureCurriculumLoaded();
+    }
   }
 
   select(columns = "*") {
@@ -570,6 +598,9 @@ class MockQueryBuilder {
       tables[this.table] = list;
       if (this.table === "payments") writeStorage(STORAGE_PAYMENTS_KEY, list);
       if (this.table === "enrollments") writeStorage(STORAGE_ENROLLMENTS_KEY, list);
+      if (this.table === "courses") writeStorage(STORAGE_COURSES_KEY, list);
+      if (this.table === "lessons") writeStorage(STORAGE_LESSONS_KEY, list);
+      if (this.table === "lesson_media") writeStorage(STORAGE_LESSON_MEDIA_KEY, list);
       if (this.singleMode === "single" || this.singleMode === "maybeSingle") {
         return { data: inserted[0] ?? null, error: null };
       }
@@ -587,6 +618,9 @@ class MockQueryBuilder {
       }
       if (this.table === "payments") writeStorage(STORAGE_PAYMENTS_KEY, list);
       if (this.table === "enrollments") writeStorage(STORAGE_ENROLLMENTS_KEY, list);
+      if (this.table === "courses") writeStorage(STORAGE_COURSES_KEY, list);
+      if (this.table === "lessons") writeStorage(STORAGE_LESSONS_KEY, list);
+      if (this.table === "lesson_media") writeStorage(STORAGE_LESSON_MEDIA_KEY, list);
       return { data: this.singleMode === "none" ? updated : (updated[0] ?? null), error: null };
     }
 
@@ -600,6 +634,9 @@ class MockQueryBuilder {
       tables[this.table] = kept;
       if (this.table === "payments") writeStorage(STORAGE_PAYMENTS_KEY, kept);
       if (this.table === "enrollments") writeStorage(STORAGE_ENROLLMENTS_KEY, kept);
+      if (this.table === "courses") writeStorage(STORAGE_COURSES_KEY, kept);
+      if (this.table === "lessons") writeStorage(STORAGE_LESSONS_KEY, kept);
+      if (this.table === "lesson_media") writeStorage(STORAGE_LESSON_MEDIA_KEY, kept);
       return { data: deleted, error: null };
     }
 
@@ -620,6 +657,8 @@ class MockQueryBuilder {
           const lesson = tables["lessons"]!.find((l) => l["id"] === m["lesson_id"]);
           if (!lesson) return false;
           if (isStaffUser) return true;
+          const course = tables["courses"]!.find((c) => c["id"] === lesson["course_id"]);
+          if (course && course["instructor_id"] === session.user.id) return true;
           const pos = Number(lesson["position"] ?? 999);
           if (pos <= 5) return true;
           const unlocked = tables["payments"]!.some(

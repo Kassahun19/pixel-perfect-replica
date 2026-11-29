@@ -85,15 +85,21 @@ export const getPublicCourse = createServerFn({ method: "GET" })
       .eq("course_id", c.id)
       .order("position")
       .order("id");
+    const { listVideoMetadataForCourse } = await import("@/lib/course-videos/store.server");
+    const metaByLesson = new Map(
+      listVideoMetadataForCourse(c.id).map((m) => [m.lessonId, m]),
+    );
     return {
       course: {
         ...c,
         category: c.categories ? { name: c.categories.name, slug: c.categories.slug } : null,
       },
-      lessons: (lessons ?? []).map((lesson) => ({
-        ...lesson,
-        title: replaceChannelBranding(lesson.title),
-      })),
+      lessons: (lessons ?? [])
+        .filter((lesson) => metaByLesson.get(lesson.id)?.published !== false)
+        .map((lesson) => ({
+          ...lesson,
+          title: replaceChannelBranding(lesson.title),
+        })),
     };
   });
 
