@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { courseQuery } from "@/lib/queries";
 import { useAuth } from "@/lib/auth";
 import { isFreeLesson, isLessonLocked } from "@/lib/access";
+import { checkCourseUnlockedForUser, subscribeToUserPaymentUnlocks } from "@/lib/payments/unlock";
 import { replaceChannelBranding } from "@/lib/youtube";
 import { filterAndSortLessons, type LessonAccessFilter } from "@/lib/syllabus";
 import { Button } from "@/components/ui/button";
@@ -41,24 +42,33 @@ function localFallbackVideo(lessonIndex: number): string {
 function Player() {
   const { slug } = Route.useParams();
   const { lesson: initialLessonId } = Route.useSearch();
-  const { user } = useAuth();
+  const { user, isStaff } = useAuth();
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery(courseQuery(slug));
   const courseId = data?.course.id;
   const { data: unlocked = false } = useQuery({
-    queryKey: ["unlocked", courseId, user?.id],
+    queryKey: ["unlocked", courseId, user?.id, isStaff],
     enabled: !!courseId && !!user,
-    queryFn: async () => {
-      const { data: p } = await supabase
-        .from("payments")
-        .select("id")
-        .eq("course_id", courseId!)
-        .eq("user_id", user!.id)
-        .eq("status", "approved")
-        .limit(1);
-      return (p ?? []).length > 0;
-    },
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
+    queryFn: () =>
+      checkCourseUnlockedForUser(supabase, {
+        courseId,
+        userId: user?.id,
+        isStaff,
+        instructorId: data?.course.instructor_id,
+      }),
   });
+
+  useEffect(() => {
+    if (!user?.id || !courseId) return;
+    return subscribeToUserPaymentUnlocks(supabase, user.id, () => {
+      void queryClient.invalidateQueries({ queryKey: ["unlocked", courseId, user.id] });
+      void queryClient.invalidateQueries({ queryKey: ["video"] });
+      void queryClient.invalidateQueries({ queryKey: ["payments"] });
+    });
+  }, [courseId, queryClient, user?.id]);
   const [activeId, setActiveId] = useState<string | null>(initialLessonId ?? null);
   const [autoPlay, setAutoPlay] = useState(Boolean(initialLessonId));
   const [playlistQuery, setPlaylistQuery] = useState("");
@@ -149,6 +159,8 @@ function Player() {
   const { data: video, isLoading: videoLoading } = useQuery({
     queryKey: ["video", current?.id, unlocked],
     enabled: !!current && !currentLocked,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const { data: m } = await supabase
         .from("lesson_media")

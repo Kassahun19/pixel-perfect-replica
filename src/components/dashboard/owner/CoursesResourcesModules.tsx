@@ -39,6 +39,7 @@ import {
 } from "@/lib/youtube";
 import { buildReportCard, computeAttendanceStats, computeGradeOutcome } from "@/lib/owner/logic";
 import { detectResourceType } from "@/lib/resource-utils";
+import { uploadResourceToServer } from "@/lib/resource-upload";
 import type {
   AttendanceRecord,
   AttendanceStatus,
@@ -1705,6 +1706,7 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
   const [typeFilter, setTypeFilter] = useState("all");
   const [dialog, setDialog] = useState<LearningResource | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -1722,24 +1724,19 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
     file: File,
   ): Promise<{ url: string; storagePath: string; sizeLabel: string } | null> {
     if (!user) {
-      toast.error("You must be signed in to upload resource files.");
+      const msg = "You must be signed in to upload resource files.";
+      setUploadError(msg);
+      toast.error(msg);
       return null;
     }
     setUploading(true);
+    setUploadError(null);
     try {
-      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
-      const storagePath = `${user.id}/${crypto.randomUUID()}-${safe}`;
-      const { error } = await supabase.storage.from("course-covers").upload(storagePath, file, {
-        contentType: file.type || "application/octet-stream",
-        upsert: true,
-      });
-      if (error) throw new Error(error.message);
-      const url = courseCoverUrl(storagePath);
-      const sizeKb = Math.max(1, Math.round(file.size / 1024));
-      const sizeLabel = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
-      return { url, storagePath, sizeLabel };
+      return await uploadResourceToServer(file);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "File upload failed.");
+      const msg = err instanceof Error ? err.message : "File upload failed.";
+      setUploadError(msg);
+      toast.error(msg);
       return null;
     } finally {
       setUploading(false);
@@ -1747,7 +1744,6 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
   }
 
   async function handleFileSelected(file: File) {
-    setSelectedFile(file);
     if (!dialog) return;
     const detectedType = detectResourceType(file.name);
     const fallbackTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
@@ -1755,6 +1751,7 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
 
     const res = await uploadSelectedFile(file);
     if (res) {
+      setSelectedFile(file);
       setDialog((prev) =>
         prev
           ? {
@@ -1768,11 +1765,15 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
           : null,
       );
       toast.success(`Uploaded "${file.name}" (${res.sizeLabel})`);
+    } else {
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
   function handleRemoveFile() {
     setSelectedFile(null);
+    setUploadError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     setDialog((prev) =>
       prev
@@ -1798,6 +1799,7 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
               variant="emerald"
               onClick={() => {
                 setSelectedFile(null);
+                setUploadError(null);
                 if (fileInputRef.current) fileInputRef.current.value = "";
                 setDialog({
                   id: crypto.randomUUID(),
@@ -1899,6 +1901,7 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
                           variant="outline"
                           onClick={() => {
                             setSelectedFile(null);
+                            setUploadError(null);
                             if (fileInputRef.current) fileInputRef.current.value = "";
                             setDialog(res);
                           }}
@@ -2132,7 +2135,13 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
                     Accepts all file types: PDF, Word, Excel, PowerPoint, CSV, Images, ZIP archives, Video, Audio, or any document.
                   </p>
 
-                  {(selectedFile || dialog.storagePath) && (
+                  {uploadError && (
+                    <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                      {uploadError}
+                    </div>
+                  )}
+
+                  {!uploadError && (selectedFile || dialog.storagePath) && (
                     <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-1.5 text-xs">
                       <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />

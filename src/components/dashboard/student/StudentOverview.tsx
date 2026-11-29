@@ -42,8 +42,8 @@ export function StudentOverview({
       (sum, c) => sum + (maps.lessonsByCourse.get(c.id)?.length ?? 0),
       0,
     );
-    const completedLessonCount = db.progress.filter((p) =>
-      maps.enrolledCourseIdSet.has(p.course_id),
+    const completedLessonCount = db.progress.filter(
+      (p) => maps.enrolledCourseIdSet.has(p.course_id) || maps.paidCourseIdSet.has(p.course_id),
     ).length;
 
     let completedCourses = 0;

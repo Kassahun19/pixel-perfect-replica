@@ -550,7 +550,8 @@ export function StudentExploreCoursesModule({
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {rows.map((course) => {
-              const enrolled = maps.enrolledCourseIdSet.has(course.id);
+              const enrolled =
+                maps.enrolledCourseIdSet.has(course.id) || maps.paidCourseIdSet.has(course.id);
               const meta = workspace?.courseMeta[course.id];
               const enrollmentMode = meta?.enrollmentMode ?? "open";
               const count = workspace?.courseEnrollmentCounts[course.id] ?? 0;
@@ -804,7 +805,7 @@ export function StudentContinueLearningModule({
     return () => {
       active = false;
     };
-  }, [isLocked, recommendedLesson]);
+  }, [isLocked, recommendedLesson, unlocked]);
 
   const nextLesson = lessons[activeIndex + 1] ?? null;
 

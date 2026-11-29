@@ -60,6 +60,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { detectResourceType } from "@/lib/resource-utils";
+import { uploadResourceToServer } from "@/lib/resource-upload";
 import {
   Table,
   TableBody,
@@ -1250,17 +1251,7 @@ export function InstructorMaterialsModule({ data }: { data: InstructorDataHandle
     }
     setUploading(true);
     try {
-      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
-      const storagePath = `${user.id}/${crypto.randomUUID()}-${safe}`;
-      const { error } = await supabase.storage.from("course-covers").upload(storagePath, file, {
-        contentType: file.type || "application/octet-stream",
-        upsert: true,
-      });
-      if (error) throw new Error(error.message);
-      const url = courseCoverUrl(storagePath);
-      const sizeKb = Math.max(1, Math.round(file.size / 1024));
-      const sizeLabel = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
-      return { url, storagePath, sizeLabel };
+      return await uploadResourceToServer(file);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "File upload failed.");
       return null;
@@ -1270,13 +1261,13 @@ export function InstructorMaterialsModule({ data }: { data: InstructorDataHandle
   }
 
   async function handleFileSelected(file: File) {
-    setSelectedFile(file);
     const detectedType = detectResourceType(file.name);
     const fallbackTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
     const newTitle = form.title.trim() ? form.title : fallbackTitle;
 
     const res = await uploadSelectedFile(file);
     if (res) {
+      setSelectedFile(file);
       setForm((prev) => ({
         ...prev,
         title: newTitle,
@@ -1286,6 +1277,9 @@ export function InstructorMaterialsModule({ data }: { data: InstructorDataHandle
         fileSizeLabel: res.sizeLabel,
       }));
       toast.success(`Uploaded "${file.name}" (${res.sizeLabel})`);
+    } else {
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
@@ -1816,17 +1810,7 @@ export function InstructorResourcesModule({ data }: { data: InstructorDataHandle
     }
     setUploading(true);
     try {
-      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
-      const storagePath = `${user.id}/${crypto.randomUUID()}-${safe}`;
-      const { error } = await supabase.storage.from("course-covers").upload(storagePath, file, {
-        contentType: file.type || "application/octet-stream",
-        upsert: true,
-      });
-      if (error) throw new Error(error.message);
-      const url = courseCoverUrl(storagePath);
-      const sizeKb = Math.max(1, Math.round(file.size / 1024));
-      const sizeLabel = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
-      return { url, storagePath, sizeLabel };
+      return await uploadResourceToServer(file);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "File upload failed.");
       return null;
@@ -1836,13 +1820,13 @@ export function InstructorResourcesModule({ data }: { data: InstructorDataHandle
   }
 
   async function handleFileSelected(file: File) {
-    setSelectedFile(file);
     const detectedType = detectResourceType(file.name);
     const fallbackTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
     const newTitle = form.title.trim() ? form.title : fallbackTitle;
 
     const res = await uploadSelectedFile(file);
     if (res) {
+      setSelectedFile(file);
       setForm((prev) => ({
         ...prev,
         title: newTitle,
@@ -1852,6 +1836,9 @@ export function InstructorResourcesModule({ data }: { data: InstructorDataHandle
         fileSizeLabel: res.sizeLabel,
       }));
       toast.success(`Uploaded "${file.name}" (${res.sizeLabel})`);
+    } else {
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 

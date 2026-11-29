@@ -24,6 +24,10 @@ import { coursesQuery } from "@/lib/queries";
 import { formatETB } from "@/lib/access";
 import { RECEIPT_BUCKET } from "@/lib/payment-info";
 import { downloadCsv, logAudit } from "@/lib/csv";
+import {
+  ensureEnrollmentForApprovedPayment,
+  invalidateCourseUnlockQueries,
+} from "@/lib/payments/unlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -227,6 +231,9 @@ export function PaymentsManager({ pendingOnly = false }: { pendingOnly?: boolean
         })
         .eq("id", payment.id);
       if (err) throw new Error(err.message);
+      if (status === "approved") {
+        await ensureEnrollmentForApprovedPayment(supabase, payment.user_id, payment.course_id);
+      }
       await logAudit(`payment_${status}`, "payment", payment.id, {
         reference: payment.reference,
         course_id: payment.course_id,
@@ -234,10 +241,10 @@ export function PaymentsManager({ pendingOnly = false }: { pendingOnly?: boolean
         note: note ?? null,
       });
     },
-    onSuccess: (_, vars) => {
+    onSuccess: async (_, vars) => {
       const label =
         vars.status === "approved"
-          ? "Payment approved — course unlocked for learner!"
+          ? "Payment approved — course videos unlocked for learner!"
           : vars.status === "rejected"
             ? "Payment receipt rejected."
             : "Payment moved back to pending.";
@@ -245,8 +252,7 @@ export function PaymentsManager({ pendingOnly = false }: { pendingOnly?: boolean
       setSelected(null);
       setRejectTarget(null);
       setReviewNote("");
-      qc.invalidateQueries({ queryKey: ["payments"] });
-      qc.invalidateQueries({ queryKey: ["unlocked"] });
+      await invalidateCourseUnlockQueries(qc);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -264,11 +270,10 @@ export function PaymentsManager({ pendingOnly = false }: { pendingOnly?: boolean
         user_id: payment.user_id,
       });
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Payment receipt deleted.");
       setSelected(null);
-      qc.invalidateQueries({ queryKey: ["payments"] });
-      qc.invalidateQueries({ queryKey: ["unlocked"] });
+      await invalidateCourseUnlockQueries(qc);
     },
     onError: (e: Error) => toast.error(e.message),
   });

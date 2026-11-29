@@ -1,11 +1,14 @@
+import { useEffect } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Crown, PlayCircle, Signal } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/site/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { courseQuery } from "@/lib/queries";
 import { FREE_LESSON_LIMIT, formatETB } from "@/lib/access";
 import { useAuth } from "@/lib/auth";
+import { checkCourseUnlockedForUser, subscribeToUserPaymentUnlocks } from "@/lib/payments/unlock";
 import { CourseThumbnail } from "@/components/site/CourseThumbnail";
 import { CourseSyllabus } from "@/components/site/CourseSyllabus";
 
@@ -47,7 +50,33 @@ export const Route = createFileRoute("/courses/$slug")({
 function CourseDetail() {
   const { slug } = Route.useParams();
   const { data } = useSuspenseQuery(courseQuery(slug));
-  const { user } = useAuth();
+  const { user, isStaff } = useAuth();
+  const queryClient = useQueryClient();
+  const courseId = data?.course.id;
+
+  const { data: unlocked = false } = useQuery({
+    queryKey: ["unlocked", courseId, user?.id, isStaff],
+    enabled: !!courseId && !!user,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
+    queryFn: () =>
+      checkCourseUnlockedForUser(supabase, {
+        courseId,
+        userId: user?.id,
+        isStaff,
+        instructorId: data?.course.instructor_id,
+      }),
+  });
+
+  useEffect(() => {
+    if (!user?.id || !courseId) return;
+    return subscribeToUserPaymentUnlocks(supabase, user.id, () => {
+      void queryClient.invalidateQueries({ queryKey: ["unlocked", courseId, user.id] });
+      void queryClient.invalidateQueries({ queryKey: ["payments"] });
+    });
+  }, [courseId, queryClient, user?.id]);
+
   if (!data) return null;
   const { course, lessons } = data;
   const totalMin = lessons.reduce((a, l) => a + l.duration_minutes, 0);
@@ -91,28 +120,48 @@ function CourseDetail() {
               className="aspect-video w-full rounded-2xl"
             />
             <div className="p-5">
-              <p className="text-sm text-muted-foreground">
-                First {FREE_LESSON_LIMIT} videos free · Full course
-              </p>
-              <p className="font-display text-4xl font-semibold text-primary">{formatETB()}</p>
-              <div className="mt-5 grid gap-2">
-                {user ? (
-                  <Button asChild variant="emerald" size="lg">
-                    <Link to="/dashboard/learn/$slug" params={{ slug: course.slug }}>
-                      <PlayCircle /> Start watching
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button asChild variant="emerald" size="lg">
-                    <Link to="/register">Sign up to watch free</Link>
-                  </Button>
-                )}
-                <Button asChild variant="hero" size="lg">
-                  <Link to="/pro" search={{ course: course.slug }}>
-                    <Crown /> Unlock with Ezana Pro
-                  </Link>
-                </Button>
-              </div>
+              {unlocked ? (
+                <>
+                  <p className="text-sm font-semibold text-success">
+                    Full course unlocked · All {lessons.length} videos ready
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Your payment is approved and every video lesson is unlocked.
+                  </p>
+                  <div className="mt-5 grid gap-2">
+                    <Button asChild variant="emerald" size="lg">
+                      <Link to="/dashboard/learn/$slug" params={{ slug: course.slug }}>
+                        <PlayCircle /> Watch all videos
+                      </Link>
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    First {FREE_LESSON_LIMIT} videos free · Full course
+                  </p>
+                  <p className="font-display text-4xl font-semibold text-primary">{formatETB()}</p>
+                  <div className="mt-5 grid gap-2">
+                    {user ? (
+                      <Button asChild variant="emerald" size="lg">
+                        <Link to="/dashboard/learn/$slug" params={{ slug: course.slug }}>
+                          <PlayCircle /> Start watching
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button asChild variant="emerald" size="lg">
+                        <Link to="/register">Sign up to watch free</Link>
+                      </Button>
+                    )}
+                    <Button asChild variant="hero" size="lg">
+                      <Link to="/pro" search={{ course: course.slug }}>
+                        <Crown /> Unlock with Ezana Pro
+                      </Link>
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -120,7 +169,12 @@ function CourseDetail() {
       </section>
 
       <section className="mx-auto grid max-w-7xl items-start gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.45fr_1fr] lg:gap-12">
-        <CourseSyllabus lessons={lessons} courseSlug={course.slug} isSignedIn={!!user} />
+        <CourseSyllabus
+          lessons={lessons}
+          courseSlug={course.slug}
+          isSignedIn={!!user}
+          unlocked={unlocked}
+        />
         <aside className="lg:sticky lg:top-24">
           <h2 className="text-3xl font-semibold">What you'll learn</h2>
           <ul className="mt-6 space-y-3">
@@ -132,15 +186,31 @@ function CourseDetail() {
             ))}
           </ul>
           <div className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-soft">
-            <p className="text-sm font-semibold text-foreground">Ready to unlock every lesson?</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Get instant access to all {lessons.length} videos in this course with Ezana Pro.
-            </p>
-            <Button asChild variant="hero" className="mt-4 w-full">
-              <Link to="/pro" search={{ course: course.slug }}>
-                <Crown /> Unlock full course · {formatETB()}
-              </Link>
-            </Button>
+            {unlocked ? (
+              <>
+                <p className="text-sm font-semibold text-foreground">All course videos unlocked</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Every video lesson in this course is unlocked on your account.
+                </p>
+                <Button asChild variant="emerald" className="mt-4 w-full">
+                  <Link to="/dashboard/learn/$slug" params={{ slug: course.slug }}>
+                    <PlayCircle /> Open course player
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-foreground">Ready to unlock every lesson?</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Get instant access to all {lessons.length} videos in this course with Ezana Pro.
+                </p>
+                <Button asChild variant="hero" className="mt-4 w-full">
+                  <Link to="/pro" search={{ course: course.slug }}>
+                    <Crown /> Unlock full course · {formatETB()}
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </aside>
       </section>

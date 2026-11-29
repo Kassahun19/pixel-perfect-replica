@@ -29,11 +29,12 @@ type Props = {
   lessons: SyllabusLesson[];
   courseSlug: string;
   isSignedIn: boolean;
+  unlocked?: boolean;
 };
 
 const ROW_SIZE_OPTIONS = [8, 10, 15, 25, 0] as const;
 
-export function CourseSyllabus({ lessons, courseSlug, isSignedIn }: Props) {
+export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = false }: Props) {
   const [query, setQuery] = useState("");
   const [accessFilter, setAccessFilter] = useState<LessonAccessFilter>("all");
   const [sortBy, setSortBy] = useState<LessonSortOption>("order-asc");
@@ -209,6 +210,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn }: Props) {
           {visibleLessons.map((l) => {
             const lessonNumber = String(l.originalIndex + 1).padStart(2, "0");
             const durationText = l.duration_minutes > 0 ? `${l.duration_minutes} min` : "< 1 min";
+            const accessible = l.isFree || unlocked;
             const rowBody = (
               <>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-xs font-bold tabular-nums text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
@@ -224,18 +226,22 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn }: Props) {
                       {durationText}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>{l.isFree ? "Free preview" : "Ezana Pro"}</span>
+                    <span>
+                      {l.isFree ? "Free preview" : unlocked ? "Unlocked" : "Ezana Pro"}
+                    </span>
                   </div>
                 </div>
                 <span className="hidden shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground sm:inline-flex">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   {durationText}
                 </span>
-                {l.isFree ? (
+                {accessible ? (
                   <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold text-success">
                     <PlayCircle className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden sm:inline">Watch free</span>
-                    <span className="sm:hidden">Free</span>
+                    <span className="hidden sm:inline">
+                      {l.isFree ? "Watch free" : "Unlocked"}
+                    </span>
+                    <span className="sm:hidden">{l.isFree ? "Free" : "Watch"}</span>
                   </span>
                 ) : (
                   <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium text-muted-foreground">
@@ -248,7 +254,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn }: Props) {
 
             return (
               <li key={l.id}>
-                {l.isFree ? (
+                {accessible ? (
                   isSignedIn ? (
                     <Link
                       to="/dashboard/learn/$slug"

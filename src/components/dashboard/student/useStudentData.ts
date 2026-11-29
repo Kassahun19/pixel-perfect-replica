@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type AppRole } from "@/lib/auth";
 import { RECEIPT_BUCKET } from "@/lib/payment-info";
+import { subscribeToUserPaymentUnlocks } from "@/lib/payments/unlock";
 import { createDefaultRolePermissions, hasModulePermission } from "@/lib/owner/logic";
 import type {
   AnnouncementRow,
@@ -59,7 +60,9 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
   const workspaceQuery = useQuery<ScopedStudentWorkspace>({
     queryKey: ["student-workspace", user?.id],
     enabled: !!user,
-    staleTime: 25_000,
+    staleTime: 5_000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
     queryFn: async () => {
       const token = await getBearerToken();
       const res = await fetch("/api/student/workspace", {
@@ -86,7 +89,9 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
   const dbQuery = useQuery<StudentSupabaseData>({
     queryKey: ["student-db", user?.id, wsSnapshotKey],
     enabled: !!user,
-    staleTime: 25_000,
+    staleTime: 5_000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
     queryFn: async () => {
       const uid = user!.id;
       const [
@@ -134,7 +139,11 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
 
       const publishedCourses = unwrap(coursesRes);
       const enrollments = unwrap(enrollmentsRes);
-      const enrolledCourseIds = [...new Set(enrollments.map((e) => e.course_id))];
+      const payments = unwrap(paymentsRes);
+      const approvedPaidIds = payments
+        .filter((p) => p.status === "approved")
+        .map((p) => p.course_id);
+      const enrolledCourseIds = [...new Set([...enrollments.map((e) => e.course_id), ...approvedPaidIds])];
       const missingEnrolledIds = enrolledCourseIds.filter(
         (id) => !publishedCourses.some((c) => c.id === id),
       );
@@ -204,7 +213,7 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
         lessons: unwrap(lessonsRes),
         enrollments,
         progress: unwrap(progressRes),
-        payments: unwrap(paymentsRes),
+        payments,
         parentLinks,
         profiles: unwrap(profilesRes),
         announcements,
@@ -219,6 +228,8 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
         qc.invalidateQueries({ queryKey: ["student-db"] }),
         qc.invalidateQueries({ queryKey: ["role-dashboard"] }),
         qc.invalidateQueries({ queryKey: ["payments"] }),
+        qc.invalidateQueries({ queryKey: ["unlocked"] }),
+        qc.invalidateQueries({ queryKey: ["video"] }),
         qc.invalidateQueries({ queryKey: ["lesson-progress"] }),
         qc.invalidateQueries({ queryKey: ["public"] }),
       ]);
@@ -226,6 +237,13 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
     },
     [qc],
   );
+
+  useEffect(() => {
+    if (!user?.id) return;
+    return subscribeToUserPaymentUnlocks(supabase, user.id, () => {
+      void refreshAll();
+    });
+  }, [refreshAll, user?.id]);
 
   const mutateWorkspace = useCallback(
     async (payload: Record<string, unknown>, successMsg?: string) => {
@@ -358,7 +376,9 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
       ...(workspace?.paidCourseIds ?? []),
     ]);
     const completedLessonIdSet = new Set<string>(db.progress.map((p) => p.lesson_id));
-    const myCourses = db.courses.filter((c) => enrolledCourseIdSet.has(c.id));
+    const myCourses = db.courses.filter(
+      (c) => enrolledCourseIdSet.has(c.id) || paidCourseIdSet.has(c.id),
+    );
     const parents = db.parentLinks
       .map((l) => profilesById.get(l.parent_id))
       .filter((p): p is ProfileRow => Boolean(p));

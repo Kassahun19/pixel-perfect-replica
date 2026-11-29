@@ -12,6 +12,10 @@ import { useAuth, displayName, type AppRole } from "@/lib/auth";
 import type { Tables } from "@/integrations/supabase/types";
 import { downloadCsv } from "@/lib/csv";
 import { FREE_LESSON_LIMIT, formatETB } from "@/lib/access";
+import {
+  ensureEnrollmentForApprovedPayment,
+  invalidateCourseUnlockQueries,
+} from "@/lib/payments/unlock";
 import { courseCoverUrl, courseImageUrl, fallbackCourseToken } from "@/lib/course-image";
 import { dataUrlToFile, streamImage } from "@/lib/stream-image";
 import {
@@ -397,9 +401,21 @@ function LegacyRoleDashboard({
 
   async function reviewPayment(payment: Payment, status: "approved" | "rejected") {
     setBusy(true);
-    const { error } = await supabase.from("payments").update({ status }).eq("id", payment.id);
+    const { error } = await supabase
+      .from("payments")
+      .update({
+        status,
+        reviewed_by: user?.id ?? null,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", payment.id);
+    if (!error && status === "approved") {
+      await ensureEnrollmentForApprovedPayment(supabase, payment.user_id, payment.course_id);
+      await invalidateCourseUnlockQueries(qc);
+    }
     setBusy(false);
-    if (error) toast.error(error.message); else await refresh(`Payment ${status}`);
+    if (error) toast.error(error.message);
+    else await refresh(`Payment ${status}`);
   }
 
   async function deletePayment(payment: Payment) {

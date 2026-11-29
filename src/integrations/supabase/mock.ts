@@ -6,6 +6,7 @@ type Row = Record<string, unknown>;
 const STORAGE_SESSION_KEY = "ezana_mock_session";
 const STORAGE_USERS_KEY = "ezana_mock_users";
 const STORAGE_PAYMENTS_KEY = "ezana_mock_payments";
+const STORAGE_ENROLLMENTS_KEY = "ezana_mock_enrollments";
 
 const SEED_CATEGORIES = [
   {
@@ -363,6 +364,16 @@ function ensurePaymentsLoaded(): void {
   }
 }
 
+function ensureEnrollmentsLoaded(): void {
+  if (typeof window === "undefined") return;
+  const saved = readStorage<Row[]>(STORAGE_ENROLLMENTS_KEY);
+  if (saved !== null) {
+    tables["enrollments"] = saved;
+  } else {
+    writeStorage(STORAGE_ENROLLMENTS_KEY, tables["enrollments"]);
+  }
+}
+
 function makeSession(u: StoredMockUser): Session {
   const now = Math.floor(Date.now() / 1000);
   const user: User = {
@@ -463,6 +474,9 @@ class MockQueryBuilder {
     if (table === "payments") {
       ensurePaymentsLoaded();
     }
+    if (table === "enrollments") {
+      ensureEnrollmentsLoaded();
+    }
   }
 
   select(columns = "*") {
@@ -555,6 +569,7 @@ class MockQueryBuilder {
       }
       tables[this.table] = list;
       if (this.table === "payments") writeStorage(STORAGE_PAYMENTS_KEY, list);
+      if (this.table === "enrollments") writeStorage(STORAGE_ENROLLMENTS_KEY, list);
       if (this.singleMode === "single" || this.singleMode === "maybeSingle") {
         return { data: inserted[0] ?? null, error: null };
       }
@@ -571,6 +586,7 @@ class MockQueryBuilder {
         }
       }
       if (this.table === "payments") writeStorage(STORAGE_PAYMENTS_KEY, list);
+      if (this.table === "enrollments") writeStorage(STORAGE_ENROLLMENTS_KEY, list);
       return { data: this.singleMode === "none" ? updated : (updated[0] ?? null), error: null };
     }
 
@@ -583,6 +599,7 @@ class MockQueryBuilder {
       }
       tables[this.table] = kept;
       if (this.table === "payments") writeStorage(STORAGE_PAYMENTS_KEY, kept);
+      if (this.table === "enrollments") writeStorage(STORAGE_ENROLLMENTS_KEY, kept);
       return { data: deleted, error: null };
     }
 
@@ -594,9 +611,15 @@ class MockQueryBuilder {
       if (!session?.user) {
         rows = [];
       } else if (rows.length > 0) {
+        ensurePaymentsLoaded();
+        const userRoles = (tables["user_roles"] ?? [])
+          .filter((r) => r["user_id"] === session.user.id)
+          .map((r) => r["role"]);
+        const isStaffUser = userRoles.includes("owner") || userRoles.includes("admin");
         rows = rows.filter((m) => {
           const lesson = tables["lessons"]!.find((l) => l["id"] === m["lesson_id"]);
           if (!lesson) return false;
+          if (isStaffUser) return true;
           const pos = Number(lesson["position"] ?? 999);
           if (pos <= 5) return true;
           const unlocked = tables["payments"]!.some(
