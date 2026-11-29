@@ -2,15 +2,25 @@
 export const FREE_LESSON_LIMIT = 5;
 export const PRO_PRICE_ETB = 218;
 export const CURRENCY = "ETB";
+export const FREE_CREATOR_ROLES = ["owner", "admin", "instructor"] as const;
+
+/** Owner, Admin, and Instructor automatically get unrestricted free access to all courses. */
+export function hasFreeCreatorAccess(roles: readonly string[] | null | undefined): boolean {
+  if (!roles || roles.length === 0) return false;
+  return roles.some((r) => r === "owner" || r === "admin" || r === "instructor");
+}
 
 /** `index` is the zero-based position of a lesson inside its course, ordered by position. */
 export function isFreeLesson(index: number): boolean {
   return index >= 0 && index < FREE_LESSON_LIMIT;
 }
 
-export function isLessonLocked(index: number, opts: { unlocked: boolean; signedIn: boolean }): boolean {
+export function isLessonLocked(
+  index: number,
+  opts: { unlocked: boolean; signedIn: boolean; roles?: readonly string[] | undefined },
+): boolean {
   if (!opts.signedIn) return true;
-  if (opts.unlocked) return false;
+  if (opts.unlocked || hasFreeCreatorAccess(opts.roles)) return false;
   return !isFreeLesson(index);
 }
 

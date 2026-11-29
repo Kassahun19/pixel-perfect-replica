@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { FREE_LESSON_LIMIT, PRO_PRICE_ETB, formatETB, isLessonLocked } from "@/lib/access";
+import {
+  FREE_LESSON_LIMIT,
+  PRO_PRICE_ETB,
+  formatETB,
+  hasFreeCreatorAccess,
+  isLessonLocked,
+} from "@/lib/access";
 
 describe("course access rules", () => {
   it("allows exactly five free videos per course", () => {
@@ -19,5 +25,16 @@ describe("course access rules", () => {
   it("prices Ezana Pro at ETB 218 per course", () => {
     expect(PRO_PRICE_ETB).toBe(218);
     expect(formatETB()).toBe("ETB 218");
+  });
+
+  it("grants Owner, Admin, and Instructor free unrestricted access to Pro lessons without payment", () => {
+    for (const role of ["owner", "admin", "instructor"] as const) {
+      expect(hasFreeCreatorAccess([role])).toBe(true);
+      expect(isLessonLocked(12, { unlocked: false, signedIn: true, roles: [role] })).toBe(false);
+    }
+    for (const role of ["student", "parent"] as const) {
+      expect(hasFreeCreatorAccess([role])).toBe(false);
+      expect(isLessonLocked(5, { unlocked: false, signedIn: true, roles: [role] })).toBe(true);
+    }
   });
 });

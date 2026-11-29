@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Lock } from "lucide-react";
+import { CheckCircle2, Lock, PlayCircle } from "lucide-react";
 import { PublicLayout } from "@/components/site/PublicLayout";
 import { ProPlanCard } from "@/components/site/ProPlanCard";
 import { PaymentRequestForm } from "@/components/site/PaymentRequestForm";
@@ -30,10 +30,49 @@ export const Route = createFileRoute("/pro")({
 
 function Pro() {
   const { course } = Route.useSearch();
-  const { user } = useAuth();
+  const { user, hasFreeCourseAccess } = useAuth();
   const { data: coursesRaw } = useQuery(coursesQuery);
   const courses = Array.isArray(coursesRaw) ? coursesRaw : [];
   const target = courses.find((c) => c.slug === course);
+
+  if (user && hasFreeCourseAccess) {
+    return (
+      <PublicLayout>
+        <section className="relative overflow-hidden bg-hero py-20 text-deep-foreground">
+          <div className="pattern-dots absolute inset-0 opacity-40" />
+          <div className="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
+            <span className="inline-flex items-center gap-2 rounded-full bg-gold/15 px-4 py-1.5 text-sm font-semibold text-gold">
+              <CheckCircle2 className="h-4 w-4" /> Free Creator Access Active
+            </span>
+            <h1 className="mt-6 text-4xl font-semibold md:text-6xl">
+              {target ? (
+                <>
+                  <span className="text-gold-gradient italic">{target.title}</span> is already unlocked
+                </>
+              ) : (
+                "All courses are already unlocked"
+              )}
+            </h1>
+            <p className="mt-5 text-lg text-deep-muted">
+              Owner, Admin, and Instructor accounts automatically have full, unrestricted access to every course — including Pro lessons — with no payment required.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              {target ? (
+                <Button asChild variant="hero" size="lg">
+                  <Link to="/dashboard/learn/$slug" params={{ slug: target.slug }}>
+                    <PlayCircle /> Watch {target.title}
+                  </Link>
+                </Button>
+              ) : null}
+              <Button asChild variant="emerald" size="lg">
+                <Link to="/courses">Browse all courses</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      </PublicLayout>
+    );
+  }
 
   return (
     <PublicLayout>

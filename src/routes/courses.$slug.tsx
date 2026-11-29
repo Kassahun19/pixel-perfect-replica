@@ -50,13 +50,13 @@ export const Route = createFileRoute("/courses/$slug")({
 function CourseDetail() {
   const { slug } = Route.useParams();
   const { data } = useSuspenseQuery(courseQuery(slug));
-  const { user, isStaff } = useAuth();
+  const { user, isStaff, roles, hasFreeCourseAccess } = useAuth();
   const queryClient = useQueryClient();
   const courseId = data?.course.id;
 
-  const { data: unlocked = false } = useQuery({
-    queryKey: ["unlocked", courseId, user?.id, isStaff],
-    enabled: !!courseId && !!user,
+  const { data: unlockedFromDb = false } = useQuery({
+    queryKey: ["unlocked", courseId, user?.id, isStaff, hasFreeCourseAccess],
+    enabled: !!courseId && !!user && !hasFreeCourseAccess,
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnMount: "always",
@@ -65,9 +65,11 @@ function CourseDetail() {
         courseId,
         userId: user?.id,
         isStaff,
+        roles,
         instructorId: data?.course.instructor_id,
       }),
   });
+  const unlocked = hasFreeCourseAccess || unlockedFromDb;
 
   useEffect(() => {
     if (!user?.id || !courseId) return;
@@ -123,10 +125,14 @@ function CourseDetail() {
               {unlocked ? (
                 <>
                   <p className="text-sm font-semibold text-success">
-                    Full course unlocked · All {lessons.length} videos ready
+                    {hasFreeCourseAccess
+                      ? `Free creator access · All ${lessons.length} videos unlocked`
+                      : `Full course unlocked · All ${lessons.length} videos ready`}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Your payment is approved and every video lesson is unlocked.
+                    {hasFreeCourseAccess
+                      ? "Owner, Admin, and Instructor accounts automatically have full access to every course."
+                      : "Your payment is approved and every video lesson is unlocked."}
                   </p>
                   <div className="mt-5 grid gap-2">
                     <Button asChild variant="emerald" size="lg">
@@ -190,7 +196,9 @@ function CourseDetail() {
               <>
                 <p className="text-sm font-semibold text-foreground">All course videos unlocked</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Every video lesson in this course is unlocked on your account.
+                  {hasFreeCourseAccess
+                    ? "Included free with your creator role — no payment required."
+                    : "Every video lesson in this course is unlocked on your account."}
                 </p>
                 <Button asChild variant="emerald" className="mt-4 w-full">
                   <Link to="/dashboard/learn/$slug" params={{ slug: course.slug }}>

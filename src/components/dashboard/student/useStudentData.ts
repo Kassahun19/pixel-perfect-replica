@@ -52,7 +52,7 @@ async function getBearerToken(): Promise<string> {
 }
 
 export function useStudentWorkspace(activeRoles: AppRole[]) {
-  const { user } = useAuth();
+  const { user, isStaff, roles, hasFreeCourseAccess } = useAuth();
   const qc = useQueryClient();
   const [mutating, setMutating] = useState(false);
   const [printable, setPrintable] = useState<PrintableReportPayload | null>(null);
@@ -367,8 +367,7 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
     const classesById = new Map<string, ClassSection>(
       (workspace?.classes ?? []).map((c) => [c.id, c]),
     );
-    const { isStaff, roles } = useAuth();
-    const isCreatorStaff = isStaff || roles.includes("instructor");
+    const isCreatorStaff = hasFreeCourseAccess || isStaff || roles.includes("instructor");
     const enrolledCourseIdSet = new Set<string>([
       ...db.enrollments.map((e) => e.course_id),
       ...(workspace?.enrolledCourseIds ?? []),
@@ -405,7 +404,7 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
       parents,
       recipients,
     };
-  }, [db, user?.id, workspace, isStaff, roles]);
+  }, [db, user?.id, workspace, isStaff, roles, hasFreeCourseAccess]);
 
   const can = useCallback(
     (module: PermissionModule, action: PermissionAction) => {

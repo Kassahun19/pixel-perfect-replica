@@ -155,6 +155,7 @@ export async function resolveStudentScope(
   studentId: string,
   workspace: OwnerWorkspaceState,
   _isMock = false,
+  roles?: AppRole[],
 ): Promise<StudentScope> {
   const enrolledCourseIds = new Set<string>();
   const assignedClassIds = new Set<string>();
@@ -180,6 +181,13 @@ export async function resolveStudentScope(
   }
   for (const p of myPayments ?? []) {
     paidCourseIds.add(p.course_id);
+  }
+  if (
+    roles?.some((r) => r === "owner" || r === "admin" || r === "instructor")
+  ) {
+    for (const c of pubCourses ?? []) {
+      paidCourseIds.add(c.id);
+    }
   }
   for (const l of myParents ?? []) {
     linkedParentIds.add(l.parent_id);
@@ -861,7 +869,7 @@ export async function applyScopedStudentMutation(
   entityId: string | null;
 }> {
   const workspace = getOwnerWorkspaceState();
-  const scope = await resolveStudentScope(supabase, studentId, workspace, isMock);
+  const scope = await resolveStudentScope(supabase, studentId, workspace, isMock, roles);
   const safeMutation = sanitizeAndAssertStudentMutation(mutation, scope, workspace, isMock);
 
   const { state, auditAction, entity, entityId } = applyWorkspaceMutation(
@@ -869,7 +877,7 @@ export async function applyScopedStudentMutation(
     studentId,
     roles,
   );
-  const refreshedScope = await resolveStudentScope(supabase, studentId, state, isMock);
+  const refreshedScope = await resolveStudentScope(supabase, studentId, state, isMock, roles);
   return {
     scopedState: scopeWorkspaceForStudent(state, refreshedScope),
     auditAction,

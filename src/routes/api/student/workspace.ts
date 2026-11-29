@@ -32,6 +32,7 @@ export const Route = createFileRoute("/api/student/workspace")({
           auth.userId,
           workspace,
           auth.isMock,
+          auth.roles,
         );
         const scopedState = scopeWorkspaceForStudent(workspace, scope);
         return Response.json(scopedState, {

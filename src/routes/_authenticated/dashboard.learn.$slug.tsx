@@ -47,13 +47,13 @@ function localFallbackVideo(lessonIndex: number): string {
 function Player() {
   const { slug } = Route.useParams();
   const { lesson: initialLessonId } = Route.useSearch();
-  const { user, isStaff } = useAuth();
+  const { user, isStaff, roles, hasFreeCourseAccess } = useAuth();
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery(courseQuery(slug));
   const courseId = data?.course.id;
-  const { data: unlocked = false } = useQuery({
-    queryKey: ["unlocked", courseId, user?.id, isStaff],
-    enabled: !!courseId && !!user,
+  const { data: unlockedFromDb = false } = useQuery({
+    queryKey: ["unlocked", courseId, user?.id, isStaff, hasFreeCourseAccess],
+    enabled: !!courseId && !!user && !hasFreeCourseAccess,
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnMount: "always",
@@ -62,9 +62,11 @@ function Player() {
         courseId,
         userId: user?.id,
         isStaff,
+        roles,
         instructorId: data?.course.instructor_id,
       }),
   });
+  const unlocked = hasFreeCourseAccess || unlockedFromDb;
 
   useEffect(() => {
     if (!user?.id || !courseId) return;
@@ -103,7 +105,7 @@ function Player() {
   const isCourseInstructor = Boolean(
     user?.id && data?.course.instructor_id && data.course.instructor_id === user.id,
   );
-  const canViewDrafts = isStaff || isCourseInstructor;
+  const canViewDrafts = hasFreeCourseAccess || isStaff || isCourseInstructor;
 
   const lessons = useMemo(() => {
     const raw = data?.lessons ?? [];

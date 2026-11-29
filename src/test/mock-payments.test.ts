@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMockSupabaseClient } from "@/integrations/supabase/mock";
+import { checkCourseUnlockedForUser } from "@/lib/payments/unlock";
 
 describe("mock owner & payment receipt workflows", () => {
   beforeEach(() => {
@@ -103,5 +104,48 @@ describe("mock owner & payment receipt workflows", () => {
 
     const { data: unlockedMedia } = await sb.from("lesson_media").select("video_url").eq("lesson_id", proLesson.id).maybeSingle();
     expect(unlockedMedia?.video_url).toBe("/videos/lesson-pro.mp4");
+  });
+
+  it("grants Owner, Admin, and Instructor unrestricted access to Pro lessons without payment", async () => {
+    const sb = createMockSupabaseClient();
+    const courseId = "22222222-2222-4222-8222-222222222201";
+
+    const { data: lessons } = await sb
+      .from("lessons")
+      .select("id,course_id,position")
+      .eq("course_id", courseId)
+      .order("position", { ascending: true });
+    const proLesson = lessons![5]!;
+
+    for (const role of ["owner", "admin", "instructor"] as const) {
+      window.localStorage.clear();
+      const client = createMockSupabaseClient();
+      await client.auth.signUp({
+        email: `${role}@ezanaacademy.et`,
+        password: "Password123",
+        options: { data: { first_name: "Test", last_name: role } },
+      });
+      const { data: authData } = await client.auth.getUser();
+      const userId = authData.user!.id;
+
+      // Replace role explicitly so each role is tested independently (and instructor is not the course owner)
+      await client.from("user_roles").delete().eq("user_id", userId);
+      await client.from("user_roles").insert({ user_id: userId, role });
+
+      const unlocked = await checkCourseUnlockedForUser(client, {
+        courseId,
+        userId,
+        isStaff: false,
+        instructorId: "different-instructor-id",
+      });
+      expect(unlocked).toBe(true);
+
+      const { data: proMedia } = await client
+        .from("lesson_media")
+        .select("video_url")
+        .eq("lesson_id", proLesson.id)
+        .maybeSingle();
+      expect(proMedia?.video_url).toBe("/videos/lesson-pro.mp4");
+    }
   });
 });

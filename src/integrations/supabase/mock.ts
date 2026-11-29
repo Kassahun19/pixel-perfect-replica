@@ -652,11 +652,14 @@ class MockQueryBuilder {
         const userRoles = (tables["user_roles"] ?? [])
           .filter((r) => r["user_id"] === session.user.id)
           .map((r) => r["role"]);
-        const isStaffUser = userRoles.includes("owner") || userRoles.includes("admin");
+        const hasCreatorAccess =
+          userRoles.includes("owner") ||
+          userRoles.includes("admin") ||
+          userRoles.includes("instructor");
         rows = rows.filter((m) => {
           const lesson = tables["lessons"]!.find((l) => l["id"] === m["lesson_id"]);
           if (!lesson) return false;
-          if (isStaffUser) return true;
+          if (hasCreatorAccess) return true;
           const course = tables["courses"]!.find((c) => c["id"] === lesson["course_id"]);
           if (course && course["instructor_id"] === session.user.id) return true;
           const pos = Number(lesson["position"] ?? 999);

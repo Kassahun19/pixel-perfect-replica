@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { hasFreeCreatorAccess } from "@/lib/access";
 
 export type AppRole = Database["public"]["Enums"]["app_role"];
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
@@ -22,6 +23,7 @@ interface AuthContextValue {
   roles: AppRole[];
   primaryRole: AppRole | null;
   isStaff: boolean;
+  hasFreeCourseAccess: boolean;
   loading: boolean;
   hasRole: (role: AppRole) => boolean;
   hasAnyRole: (roles: AppRole[]) => boolean;
@@ -86,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         roles.includes("owner") ||
         roles.includes("admin") ||
         roles.includes("instructor"),
+      hasFreeCourseAccess: hasFreeCreatorAccess(roles),
       loading,
       hasRole: (r) => roles.includes(r),
       hasAnyRole: (rs) => rs.some((r) => roles.includes(r)),

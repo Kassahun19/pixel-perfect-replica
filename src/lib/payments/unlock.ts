@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Database } from "@/integrations/supabase/types";
+import { hasFreeCreatorAccess } from "@/lib/access";
 
 export const UNLOCK_INVALIDATION_KEYS = [
   ["payments"],
@@ -54,18 +55,21 @@ export async function checkCourseUnlockedForUser(
   params: {
     courseId: string | undefined;
     userId: string | undefined;
-    isStaff?: boolean;
+    isStaff?: boolean | undefined;
+    roles?: readonly string[] | undefined;
     instructorId?: string | null | undefined;
   },
 ): Promise<boolean> {
-  const { courseId, userId, isStaff, instructorId } = params;
+  const { courseId, userId, isStaff, roles: providedRoles, instructorId } = params;
   if (!courseId || !userId) return false;
-  if (isStaff || (instructorId && instructorId === userId)) return true;
+  if (isStaff || hasFreeCreatorAccess(providedRoles) || (instructorId && instructorId === userId)) {
+    return true;
+  }
 
   try {
     const { data: roleRows } = await sb.from("user_roles").select("role").eq("user_id", userId);
     const roles = (roleRows ?? []).map((r) => r.role);
-    if (roles.includes("owner") || roles.includes("admin") || roles.includes("instructor")) {
+    if (hasFreeCreatorAccess(roles)) {
       return true;
     }
   } catch {
