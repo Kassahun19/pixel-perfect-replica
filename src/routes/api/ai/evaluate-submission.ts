@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { GoogleGenAI } from "@google/genai";
+import { generateJsonWithAiAuto } from "@/lib/ai-gateway.server";
 import { authenticateVideoRequest } from "@/lib/course-videos/store.server";
 import { applyWorkspaceMutation, getOwnerWorkspaceState } from "@/lib/owner/store.server";
 import type { ExamSubmission, GradeEntry } from "@/lib/owner/types";
@@ -47,20 +47,14 @@ export const Route = createFileRoute("/api/ai/evaluate-submission")({
           return Response.json({ error: "Examination not found." }, { status: 404 });
         }
 
-        const apiKey = process.env["GEMINI_API_KEY"];
-        if (!apiKey) {
+        const geminiApiKey = process.env["GEMINI_API_KEY"];
+        const lovableApiKey = process.env["LOVABLE_API_KEY"];
+        if (!geminiApiKey && !lovableApiKey) {
           return Response.json(
-            { error: "Missing GEMINI_API_KEY environment variable." },
+            { error: "Missing GEMINI_API_KEY or LOVABLE_API_KEY environment variable." },
             { status: 500 },
           );
         }
-
-        const ai = new GoogleGenAI({
-          apiKey,
-          httpOptions: {
-            headers: { "User-Agent": "aistudio-build" },
-          },
-        });
 
         const questionScores: Record<string, number> = {};
         const questionFeedback: Record<string, string> = {};
@@ -83,14 +77,17 @@ export const Route = createFileRoute("/api/ai/evaluate-submission")({
             const isMatch =
               studentAns.toLowerCase() === q.correctAnswer.trim().toLowerCase() ||
               (q.questionType === "true_false" &&
-                studentAns.toLowerCase().startsWith(q.correctAnswer.trim().toLowerCase().slice(0, 1)));
+                studentAns
+                  .toLowerCase()
+                  .startsWith(q.correctAnswer.trim().toLowerCase().slice(0, 1)));
 
             if (isMatch) {
               questionScores[q.id] = q.points;
               questionFeedback[q.id] = "Correct response. Full credit awarded.";
             } else {
               questionScores[q.id] = 0;
-              questionFeedback[q.id] = `Incorrect. Expected: "${q.correctAnswer}". Student answered: "${studentAns || "(No answer)"}".`;
+              questionFeedback[q.id] =
+                `Incorrect. Expected: "${q.correctAnswer}". Student answered: "${studentAns || "(No answer)"}".`;
             }
           } else {
             subjectiveQuestions.push({
@@ -142,17 +139,13 @@ export const Route = createFileRoute("/api/ai/evaluate-submission")({
             .join("\n\n");
 
           try {
-            const response = await ai.models.generateContent({
-              model: "gemini-4-hydrogen",
-              contents: evaluationPrompt,
-              config: {
-                responseMimeType: "application/json",
-                systemInstruction:
-                  "You are a rigorous, fair academic examiner and professor for Ezana Academy. Evaluate student answers objectively based on rubric criteria.",
-              },
+            const text = await generateJsonWithAiAuto({
+              prompt: evaluationPrompt,
+              systemInstruction:
+                "You are a rigorous, fair academic examiner and professor for Ezana Academy. Evaluate student answers objectively based on rubric criteria.",
+              geminiApiKey,
+              lovableApiKey,
             });
-
-            const text = response.text?.trim() ?? "{}";
             const evalResult = JSON.parse(text);
 
             if (Array.isArray(evalResult.evaluations)) {
@@ -161,7 +154,9 @@ export const Route = createFileRoute("/api/ai/evaluate-submission")({
                 const maxPts = targetQ ? targetQ.points : 10;
                 const score = Math.max(0, Math.min(maxPts, Number(item.score) || 0));
                 questionScores[item.questionId] = score;
-                questionFeedback[item.questionId] = String(item.feedback || "Evaluated by AI grading engine.");
+                questionFeedback[item.questionId] = String(
+                  item.feedback || "Evaluated by AI grading engine.",
+                );
               }
             }
 
@@ -187,12 +182,12 @@ export const Route = createFileRoute("/api/ai/evaluate-submission")({
         );
         const maxScore = exam.maxScore > 0 ? exam.maxScore : 100;
         const percentage = Math.min(100, Math.round((totalScore / maxScore) * 100));
-        const passStatus: "passed" | "failed" = totalScore >= exam.passingScore ? "passed" : "failed";
+        const passStatus: "passed" | "failed" =
+          totalScore >= exam.passingScore ? "passed" : "failed";
 
         // Determine letter grade from grading scale
         const scale =
-          workspaceState.gradingScales.find((s) => s.isDefault) ??
-          workspaceState.gradingScales[0];
+          workspaceState.gradingScales.find((s) => s.isDefault) ?? workspaceState.gradingScales[0];
 
         let letterGrade = "B";
         let defaultRemark = "Good performance";

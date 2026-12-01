@@ -9,7 +9,10 @@ import {
 import {
   buildCourseThumbnailPrompt,
   extractGeminiImageResult,
+  extractLovableImageResult,
   formatImageSsePayload,
+  generateCourseThumbnailAuto,
+  parseDataUrlImage,
 } from "@/lib/image-gateway.server";
 
 describe("course thumbnail resolution and fallback", () => {
@@ -84,5 +87,30 @@ describe("course thumbnail resolution and fallback", () => {
     expect(sse).toContain("event: image_generation.completed");
     expect(sse).toContain('"b64_json":"ZmFrZS1wbmd="');
     expect(sse).toContain('"mime_type":"image/png"');
+  });
+
+  it("parses Lovable AI gateway image payloads and requires at least one AI key", async () => {
+    expect(parseDataUrlImage("data:image/jpeg;base64,YWJjMTIz")).toEqual({
+      mimeType: "image/jpeg",
+      b64Json: "YWJjMTIz",
+    });
+
+    const lovableResponse = {
+      choices: [
+        {
+          message: {
+            images: [{ image_url: { url: "data:image/png;base64,bG92YWJsZS1wbmc=" } }],
+          },
+        },
+      ],
+    };
+    expect(extractLovableImageResult(lovableResponse)).toEqual({
+      mimeType: "image/png",
+      b64Json: "bG92YWJsZS1wbmc=",
+    });
+
+    await expect(generateCourseThumbnailAuto({}, "test prompt")).rejects.toThrow(
+      /GEMINI_API_KEY|LOVABLE_API_KEY/,
+    );
   });
 });

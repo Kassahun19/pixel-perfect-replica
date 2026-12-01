@@ -1,6 +1,8 @@
 import { GoogleGenAI, type GenerateContentResponse } from "@google/genai";
 
 export const GEMINI_IMAGE_MODEL = "gemini-3.1-flash-lite-image";
+export const LOVABLE_IMAGE_MODEL = "google/gemini-2.5-flash-image";
+export const LOVABLE_AI_GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
 export type CourseThumbnailPromptInput = {
   title: string;
@@ -52,6 +54,67 @@ export function extractGeminiImageResult(
   return null;
 }
 
+export function parseDataUrlImage(dataUrl: string): GeneratedImageResult | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
+  if (!match?.[2]) return null;
+  return {
+    mimeType: match[1] || "image/png",
+    b64Json: match[2].trim(),
+  };
+}
+
+export function extractLovableImageResult(payload: unknown): GeneratedImageResult | null {
+  if (!payload || typeof payload !== "object") return null;
+  const root = payload as {
+    choices?: Array<{
+      message?: {
+        images?: Array<{ image_url?: { url?: string }; url?: string }>;
+        content?: string | Array<{ type?: string; image_url?: { url?: string } }>;
+      };
+    }>;
+    data?: Array<{ b64_json?: string; mime_type?: string }>;
+  };
+
+  const firstData = root.data?.[0];
+  if (firstData?.b64_json) {
+    return {
+      b64Json: firstData.b64_json,
+      mimeType: firstData.mime_type ?? "image/png",
+    };
+  }
+
+  const msg = root.choices?.[0]?.message;
+  if (!msg) return null;
+
+  for (const img of msg.images ?? []) {
+    const url = img.image_url?.url ?? img.url;
+    if (typeof url === "string") {
+      const parsed = parseDataUrlImage(url);
+      if (parsed) return parsed;
+    }
+  }
+
+  if (Array.isArray(msg.content)) {
+    for (const part of msg.content) {
+      const url = part?.image_url?.url;
+      if (typeof url === "string") {
+        const parsed = parseDataUrlImage(url);
+        if (parsed) return parsed;
+      }
+    }
+  }
+
+  if (typeof msg.content === "string") {
+    const dataUrlMatch = msg.content.match(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/);
+    if (dataUrlMatch) {
+      const parsed = parseDataUrlImage(dataUrlMatch[0]);
+      if (parsed) return parsed;
+    }
+  }
+
+  return null;
+}
+
 export function formatImageSsePayload(result: GeneratedImageResult): string {
   const payload = JSON.stringify({
     type: "image_generation.completed",
@@ -70,6 +133,40 @@ export function createGeminiClient(apiKey: string): GoogleGenAI {
       },
     },
   });
+}
+
+export async function generateCourseThumbnailWithLovable(
+  lovableApiKey: string,
+  prompt: string,
+  signal?: AbortSignal,
+): Promise<GeneratedImageResult> {
+  const res = await fetch(LOVABLE_AI_GATEWAY_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${lovableApiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: LOVABLE_IMAGE_MODEL,
+      messages: [{ role: "user", content: prompt }],
+      modalities: ["image", "text"],
+    }),
+    ...(signal ? { signal } : {}),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    const err = new Error(errText || `AI gateway image generation failed (${res.status})`);
+    (err as { status?: number }).status = res.status;
+    throw err;
+  }
+
+  const json = (await res.json()) as unknown;
+  const image = extractLovableImageResult(json);
+  if (!image) {
+    throw new Error("AI gateway returned no image data.");
+  }
+  return image;
 }
 
 export async function generateCourseThumbnailImage(
@@ -96,4 +193,34 @@ export async function generateCourseThumbnailImage(
     throw new Error("Gemini API returned no image data.");
   }
   return image;
+}
+
+export async function generateCourseThumbnailAuto(
+  keys: { geminiApiKey?: string | undefined; lovableApiKey?: string | undefined },
+  prompt: string,
+  signal?: AbortSignal,
+): Promise<GeneratedImageResult> {
+  const geminiKey = keys.geminiApiKey?.trim();
+  const lovableKey = keys.lovableApiKey?.trim();
+
+  if (geminiKey) {
+    try {
+      return await generateCourseThumbnailImage(geminiKey, prompt, signal);
+    } catch (err) {
+      if (lovableKey) {
+        return await generateCourseThumbnailWithLovable(lovableKey, prompt, signal);
+      }
+      throw err;
+    }
+  }
+
+  if (lovableKey) {
+    return await generateCourseThumbnailWithLovable(lovableKey, prompt, signal);
+  }
+
+  const missingErr = new Error(
+    "Missing AI API key: configure GEMINI_API_KEY or LOVABLE_API_KEY in Settings > Secrets.",
+  );
+  (missingErr as { status?: number }).status = 500;
+  throw missingErr;
 }

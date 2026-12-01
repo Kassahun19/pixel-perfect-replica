@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { createMockSupabaseClient, warnMockOnce } from "@/integrations/supabase/mock";
 import { replaceChannelBranding } from "@/lib/youtube";
+import { filterRelevantLessons } from "@/lib/lessonRelevance";
 
 function publicClient() {
   const url = process.env["SUPABASE_URL"];
@@ -89,17 +90,33 @@ export const getPublicCourse = createServerFn({ method: "GET" })
     const metaByLesson = new Map(
       listVideoMetadataForCourse(c.id).map((m) => [m.lessonId, m]),
     );
+    const fetchedLessons = (lessons ?? [])
+      .filter((lesson) => metaByLesson.get(lesson.id)?.published !== false)
+      .map((lesson) => ({
+        ...lesson,
+        title: replaceChannelBranding(lesson.title),
+        description: metaByLesson.get(lesson.id)?.originalFilename ?? null,
+      }));
+    const FLAG_ON = ["on", "true", "1", "yes"].includes(
+      (process.env["VIDEO_RELEVANCE_FILTER"] ?? "off").toLowerCase().trim(),
+    );
+    const videos = fetchedLessons;
+    const filteredLessons = FLAG_ON
+      ? await filterRelevantLessons({
+          courseId: c.id,
+          courseTitle: c.title,
+          courseDescription: c.description,
+          videos,
+        })
+      : videos;
+    const resolvedLessons = filteredLessons;
+
     return {
       course: {
         ...c,
         category: c.categories ? { name: c.categories.name, slug: c.categories.slug } : null,
       },
-      lessons: (lessons ?? [])
-        .filter((lesson) => metaByLesson.get(lesson.id)?.published !== false)
-        .map((lesson) => ({
-          ...lesson,
-          title: replaceChannelBranding(lesson.title),
-        })),
+      lessons: resolvedLessons,
     };
   });
 

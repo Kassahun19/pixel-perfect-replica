@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { GoogleGenAI } from "@google/genai";
-import { authenticateVideoRequest } from "@/lib/course-videos/store.server";
-import { listVideoMetadataForCourse } from "@/lib/course-videos/store.server";
+import { generateJsonWithAiAuto } from "@/lib/ai-gateway.server";
+import {
+  authenticateVideoRequest,
+  listVideoMetadataForCourse,
+} from "@/lib/course-videos/store.server";
 import { applyWorkspaceMutation, getOwnerWorkspaceState } from "@/lib/owner/store.server";
 import type { ExamAssessment, ExamQuestion, ExamQuestionType } from "@/lib/owner/types";
 
@@ -12,20 +14,10 @@ const requestSchema = z.object({
     .enum(["quiz", "midterm", "final", "practical", "assignment"])
     .optional()
     .default("quiz"),
-  difficulty: z
-    .enum(["beginner", "intermediate", "advanced"])
-    .optional()
-    .default("intermediate"),
+  difficulty: z.enum(["beginner", "intermediate", "advanced"]).optional().default("intermediate"),
   questionTypes: z
     .array(
-      z.enum([
-        "multiple_choice",
-        "true_false",
-        "matching",
-        "short_answer",
-        "essay",
-        "practical",
-      ]),
+      z.enum(["multiple_choice", "true_false", "matching", "short_answer", "essay", "practical"]),
     )
     .optional(),
   questionCount: z.number().int().min(2).max(25).optional().default(6),
@@ -65,12 +57,7 @@ export const Route = createFileRoute("/api/ai/generate-exam")({
           courseId,
           examType,
           difficulty,
-          questionTypes = [
-            "multiple_choice",
-            "true_false",
-            "short_answer",
-            "practical",
-          ],
+          questionTypes = ["multiple_choice", "true_false", "short_answer", "practical"],
           questionCount,
           title: customTitle,
           focusTopic,
@@ -104,12 +91,18 @@ export const Route = createFileRoute("/api/ai/generate-exam")({
         const workspaceState = getOwnerWorkspaceState();
         const courseResources = (workspaceState.resources ?? [])
           .filter((r) => r.courseId === courseId)
-          .map((r) => `- [${r.type.toUpperCase()}] ${r.title}: ${r.description || "Resource material"}`)
+          .map(
+            (r) =>
+              `- [${r.type.toUpperCase()}] ${r.title}: ${r.description || "Resource material"}`,
+          )
           .join("\n");
 
         const courseMaterials = (workspaceState.courseMaterials ?? [])
           .filter((m) => m.courseId === courseId)
-          .map((m) => `- [${m.type.toUpperCase()}] ${m.title} (${m.topic}): ${m.description || "Course study document"}`)
+          .map(
+            (m) =>
+              `- [${m.type.toUpperCase()}] ${m.title} (${m.topic}): ${m.description || "Course study document"}`,
+          )
           .join("\n");
 
         const courseVideos = listVideoMetadataForCourse(courseId)
@@ -119,20 +112,14 @@ export const Route = createFileRoute("/api/ai/generate-exam")({
           )
           .join("\n");
 
-        const apiKey = process.env["GEMINI_API_KEY"];
-        if (!apiKey) {
+        const geminiApiKey = process.env["GEMINI_API_KEY"];
+        const lovableApiKey = process.env["LOVABLE_API_KEY"];
+        if (!geminiApiKey && !lovableApiKey) {
           return Response.json(
-            { error: "Missing GEMINI_API_KEY environment variable." },
+            { error: "Missing GEMINI_API_KEY or LOVABLE_API_KEY environment variable." },
             { status: 500 },
           );
         }
-
-        const ai = new GoogleGenAI({
-          apiKey,
-          httpOptions: {
-            headers: { "User-Agent": "aistudio-build" },
-          },
-        });
 
         const prompt = [
           `Generate a comprehensive, academically rigorous, professional ${examType.toUpperCase()} examination for the following course at Ezana Academy.`,
@@ -142,7 +129,9 @@ export const Route = createFileRoute("/api/ai/generate-exam")({
           focusTopic ? `Special Assessment Focus/Topic: ${focusTopic}` : "",
           lessonList ? `Curriculum & Lesson Outline:\n${lessonList}` : "",
           courseVideos ? `Available Video Lectures:\n${courseVideos}` : "",
-          courseResources ? `Course Digital Resources & Documents (PDFs, Slides, Handouts):\n${courseResources}` : "",
+          courseResources
+            ? `Course Digital Resources & Documents (PDFs, Slides, Handouts):\n${courseResources}`
+            : "",
           courseMaterials ? `Supplementary Course Materials:\n${courseMaterials}` : "",
           `Assessment Specifications:`,
           `- Difficulty Level: ${difficulty}`,
@@ -197,33 +186,34 @@ export const Route = createFileRoute("/api/ai/generate-exam")({
           .join("\n\n");
 
         try {
-          const response = await ai.models.generateContent({
-            model: "gemini-4-hydrogen",
-            contents: prompt,
-            config: {
-              responseMimeType: "application/json",
-              systemInstruction:
-                "You are Ezana Academy's Chief Academic Assessment Officer and Curriculum Architect. Ground all examination questions strictly and faithfully in the supplied course materials, syllabus, video lectures, and resources.",
-            },
+          const text = await generateJsonWithAiAuto({
+            prompt,
+            systemInstruction:
+              "You are Ezana Academy's Chief Academic Assessment Officer and Curriculum Architect. Ground all examination questions strictly and faithfully in the supplied course materials, syllabus, video lectures, and resources.",
+            geminiApiKey,
+            lovableApiKey,
           });
-
-          const text = response.text?.trim() ?? "{}";
           const generated = JSON.parse(text);
 
           const safeQuestions: ExamQuestion[] = Array.isArray(generated.questions)
-            ? generated.questions.map((q: any, idx: number) => ({
-                id: q.id || `q-${idx + 1}-${crypto.randomUUID().slice(0, 8)}`,
+            ? generated.questions.map((q: Record<string, unknown>, idx: number) => ({
+                id:
+                  (typeof q.id === "string" && q.id) ||
+                  `q-${idx + 1}-${crypto.randomUUID().slice(0, 8)}`,
                 prompt: String(q.prompt || `Question ${idx + 1}`),
-                questionType: (questionTypes.includes(q.questionType)
+                questionType: (typeof q.questionType === "string" &&
+                questionTypes.includes(q.questionType as ExamQuestionType)
                   ? q.questionType
                   : "multiple_choice") as ExamQuestionType,
                 options: Array.isArray(q.options) ? q.options.map(String) : [],
                 correctAnswer: String(q.correctAnswer || ""),
                 points: Math.max(1, Number(q.points) || 10),
                 markingScheme: q.markingScheme ? String(q.markingScheme) : undefined,
-                difficulty: ["beginner", "intermediate", "advanced"].includes(q.difficulty)
-                  ? q.difficulty
-                  : difficulty,
+                difficulty:
+                  typeof q.difficulty === "string" &&
+                  ["beginner", "intermediate", "advanced"].includes(q.difficulty)
+                    ? (q.difficulty as "beginner" | "intermediate" | "advanced")
+                    : difficulty,
                 gradingCriteria: q.gradingCriteria ? String(q.gradingCriteria) : undefined,
               }))
             : [];
@@ -254,8 +244,12 @@ export const Route = createFileRoute("/api/ai/generate-exam")({
             questions: safeQuestions,
             status: approveAndPublish ? "scheduled" : "draft",
             difficulty,
-            markingScheme: generated.markingScheme || "Standard rubric scoring based on demonstrated technical proficiency.",
-            gradingCriteria: generated.gradingCriteria || "Accuracy, methodology, completeness, and conceptual clarity.",
+            markingScheme:
+              generated.markingScheme ||
+              "Standard rubric scoring based on demonstrated technical proficiency.",
+            gradingCriteria:
+              generated.gradingCriteria ||
+              "Accuracy, methodology, completeness, and conceptual clarity.",
             isAiGenerated: true,
             approvedBy: approveAndPublish ? auth.auth.userId : null,
             approvedAt: approveAndPublish ? new Date().toISOString() : null,
@@ -281,7 +275,9 @@ export const Route = createFileRoute("/api/ai/generate-exam")({
                 courseTitle,
                 lessonsCount: lessons?.length ?? 0,
                 videosCount: courseVideos ? courseVideos.split("\n").length : 0,
-                resourcesCount: (courseResources ? courseResources.split("\n").length : 0) + (courseMaterials ? courseMaterials.split("\n").length : 0),
+                resourcesCount:
+                  (courseResources ? courseResources.split("\n").length : 0) +
+                  (courseMaterials ? courseMaterials.split("\n").length : 0),
               },
             },
             { status: 200 },

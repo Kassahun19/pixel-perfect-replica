@@ -5,7 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import {
   buildCourseThumbnailPrompt,
   formatImageSsePayload,
-  generateCourseThumbnailImage,
+  generateCourseThumbnailAuto,
 } from "@/lib/image-gateway.server";
 
 const requestSchema = z.object({
@@ -114,14 +114,22 @@ export const Route = createFileRoute("/api/generate-course-thumbnail")({
           return new Response("Invalid course thumbnail request.", { status: 400 });
         }
 
-        const apiKey = process.env["GEMINI_API_KEY"];
-        if (!apiKey) {
-          return new Response("Missing GEMINI_API_KEY", { status: 500 });
+        const geminiApiKey = process.env["GEMINI_API_KEY"];
+        const lovableApiKey = process.env["LOVABLE_API_KEY"];
+        if (!geminiApiKey && !lovableApiKey) {
+          return new Response(
+            "Image generation requires GEMINI_API_KEY or LOVABLE_API_KEY configured in Settings > Secrets.",
+            { status: 500 },
+          );
         }
 
         try {
           const prompt = buildCourseThumbnailPrompt(parsed.data);
-          const result = await generateCourseThumbnailImage(apiKey, prompt, request.signal);
+          const result = await generateCourseThumbnailAuto(
+            { geminiApiKey, lovableApiKey },
+            prompt,
+            request.signal,
+          );
 
           if (parsed.data.stream ?? true) {
             return new Response(formatImageSsePayload(result), {

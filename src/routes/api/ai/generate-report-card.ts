@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { GoogleGenAI } from "@google/genai";
+import { generateJsonWithAiAuto } from "@/lib/ai-gateway.server";
 import { authenticateVideoRequest } from "@/lib/course-videos/store.server";
 import { getOwnerWorkspaceState } from "@/lib/owner/store.server";
 import { buildReportCard } from "@/lib/owner/logic";
@@ -54,8 +54,7 @@ export const Route = createFileRoute("/api/ai/generate-report-card")({
 
         const workspaceState = getOwnerWorkspaceState();
         const defaultScale =
-          workspaceState.gradingScales.find((s) => s.isDefault) ??
-          workspaceState.gradingScales[0];
+          workspaceState.gradingScales.find((s) => s.isDefault) ?? workspaceState.gradingScales[0];
 
         // Filter student's grades
         let studentGrades = (workspaceState.grades ?? []).filter((g) => g.studentId === studentId);
@@ -74,20 +73,14 @@ export const Route = createFileRoute("/api/ai/generate-report-card")({
         const targetCourse = courseId && courseId !== "all" ? coursesById.get(courseId) : null;
         const targetCourseTitle = targetCourse?.title ?? "All Enrolled Courses";
 
-        const apiKey = process.env["GEMINI_API_KEY"];
-        if (!apiKey) {
+        const geminiApiKey = process.env["GEMINI_API_KEY"];
+        const lovableApiKey = process.env["LOVABLE_API_KEY"];
+        if (!geminiApiKey && !lovableApiKey) {
           return Response.json(
-            { error: "Missing GEMINI_API_KEY environment variable." },
+            { error: "Missing GEMINI_API_KEY or LOVABLE_API_KEY environment variable." },
             { status: 500 },
           );
         }
-
-        const ai = new GoogleGenAI({
-          apiKey,
-          httpOptions: {
-            headers: { "User-Agent": "aistudio-build" },
-          },
-        });
 
         const assessmentSummary = studentGrades
           .map(
@@ -109,7 +102,8 @@ export const Route = createFileRoute("/api/ai/generate-report-card")({
           `- Total Assessments Evaluated: ${studentGrades.length}`,
           ``,
           `Detailed Student Assessments:`,
-          assessmentSummary || "(No specific assessment records submitted yet; standard baseline performance.)",
+          assessmentSummary ||
+            "(No specific assessment records submitted yet; standard baseline performance.)",
           ``,
           `GENERATE THE FOLLOWING IN STRICT JSON FORMAT:`,
           `1. 'executiveSummary': 2-3 sentences summarizing the student's academic standing, dedication, and overall course mastery.`,
@@ -133,17 +127,13 @@ export const Route = createFileRoute("/api/ai/generate-report-card")({
           .join("\n\n");
 
         try {
-          const response = await ai.models.generateContent({
-            model: "gemini-4-hydrogen",
-            contents: prompt,
-            config: {
-              responseMimeType: "application/json",
-              systemInstruction:
-                "You are Ezana Academy's Chief Academic Evaluator. Formulate rigorous, encouraging, highly professional academic evaluations and comments.",
-            },
+          const text = await generateJsonWithAiAuto({
+            prompt,
+            systemInstruction:
+              "You are Ezana Academy's Chief Academic Evaluator. Formulate rigorous, encouraging, highly professional academic evaluations and comments.",
+            geminiApiKey,
+            lovableApiKey,
           });
-
-          const text = response.text?.trim() ?? "{}";
           const generated = JSON.parse(text);
 
           return Response.json(
@@ -167,7 +157,10 @@ export const Route = createFileRoute("/api/ai/generate-report-card")({
                   `${studentName} has demonstrated consistent academic commitment and solid comprehension of course materials.`,
                 strengths: Array.isArray(generated.strengths)
                   ? generated.strengths
-                  : ["Thorough understanding of core concepts", "High accuracy in practical assignments"],
+                  : [
+                      "Thorough understanding of core concepts",
+                      "High accuracy in practical assignments",
+                    ],
                 areasForImprovement: Array.isArray(generated.areasForImprovement)
                   ? generated.areasForImprovement
                   : ["Continue deepening practical application in complex project scenarios"],
