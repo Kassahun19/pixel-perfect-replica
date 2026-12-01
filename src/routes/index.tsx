@@ -27,6 +27,8 @@ export const Route = createFileRoute("/")({
       context.queryClient.ensureQueryData(coursesQuery),
       context.queryClient.ensureQueryData(statsQuery),
     ]),
+  errorComponent: () => <PublicLayout><div role="alert" className="mx-auto max-w-7xl px-6 py-20">The homepage data couldn’t be loaded. Please try again.</div></PublicLayout>,
+  notFoundComponent: () => <PublicLayout><div className="mx-auto max-w-7xl px-6 py-20">Page not found.</div></PublicLayout>,
   component: Home,
 });
 
@@ -49,12 +51,9 @@ function Home() {
   const { data: coursesRaw } = useSuspenseQuery(coursesQuery);
   const courses = Array.isArray(coursesRaw) ? coursesRaw : [];
   const { data: stats } = useSuspenseQuery(statsQuery);
-  const learnersLabel =
-    stats.learnersCount >= 1000
-      ? `${(stats.learnersCount / 1000).toFixed(1)}k+`
-      : `${stats.learnersCount}+`;
-  const coursesLabel = `${stats.coursesCount}+`;
-  const ratingLabel = `${stats.rating.toFixed(1)}★`;
+  const learnersLabel = stats.learnersCount.toLocaleString("en-US");
+  const coursesLabel = stats.coursesCount.toLocaleString("en-US");
+  const ratingLabel = stats.rating === null ? "—" : `${stats.rating.toFixed(1)}★`;
 
   return (
     <PublicLayout>
@@ -93,7 +92,7 @@ function Home() {
                 [ratingLabel, "Rating"],
               ].map(([n, l]) => (
                 <div key={l}>
-                  <p className="font-display text-3xl font-semibold text-gold">{n}</p>
+                  <p title={l === "Rating" && stats.rating === null ? "No learner ratings recorded yet" : undefined} className="font-display text-3xl font-semibold text-gold">{n}</p>
                   <p className="text-xs uppercase tracking-widest text-deep-muted">{l}</p>
                 </div>
               ))}

@@ -68,27 +68,17 @@ export const coursesQuery = queryOptions({
 export const statsQuery = queryOptions({
   queryKey: ["public", "stats"],
   queryFn: async (): Promise<AcademyStats> => {
-    try {
-      const raw: unknown = await getAcademyStats();
-      const candidate =
-        raw && typeof raw === "object" && "result" in raw
-          ? (raw as { result?: unknown }).result
-          : raw;
-      if (
-        candidate &&
-        typeof candidate === "object" &&
-        "learnersCount" in candidate &&
-        "coursesCount" in candidate &&
-        "rating" in candidate
-      ) {
-        return candidate as AcademyStats;
-      }
-    } catch (err) {
-      if (typeof window === "undefined") throw err;
+    const raw: unknown = await getAcademyStats();
+    const candidate = raw && typeof raw === "object" && "result" in raw
+      ? (raw as { result?: unknown }).result : raw;
+    if (!candidate || typeof candidate !== "object" || !("learnersCount" in candidate) || !("coursesCount" in candidate) || !("rating" in candidate)) {
+      throw new Error("Academy statistics are unavailable.");
     }
-    return { learnersCount: 4, coursesCount: 3, rating: 4.8 };
+    return candidate as AcademyStats;
   },
-  staleTime: 60_000,
+  staleTime: 0,
+  refetchInterval: 30_000,
+  refetchOnWindowFocus: true,
 });
 
 export const courseQuery = (slug: string) =>

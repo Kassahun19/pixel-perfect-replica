@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { ListPagination, type ListPaginationProps } from "@/components/ui/list-pagination";
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
@@ -143,19 +144,8 @@ export function ConfirmButton({
   );
 }
 
-export function Pager({ page, pageCount, onPage }: { page: number; pageCount: number; onPage: (p: number) => void }) {
-  if (pageCount <= 1) return null;
-  return (
-    <div className="mt-4 flex items-center justify-end gap-2 text-sm">
-      <button className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        Previous
-      </button>
-      <span className="text-muted-foreground">Page {page} of {pageCount}</span>
-      <button className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>
-        Next
-      </button>
-    </div>
-  );
+export function Pager(props: ListPaginationProps) {
+  return <ListPagination {...props} />;
 }
 
 export function SidebarMenuNav({

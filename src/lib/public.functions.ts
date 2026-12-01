@@ -116,29 +116,20 @@ export const listPublicCategories = createServerFn({ method: "GET" }).handler(as
 export type AcademyStats = {
   learnersCount: number;
   coursesCount: number;
-  rating: number;
+  rating: number | null;
 };
 
 export const getAcademyStats = createServerFn({ method: "GET" }).handler(async (): Promise<AcademyStats> => {
-  const sb = publicClient();
-  const [studentRolesRes, profilesRes, coursesRes, paymentsRes] = await Promise.all([
-    sb.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role", "student"),
-    sb.from("profiles").select("id", { count: "exact", head: true }),
-    sb.from("courses").select("id", { count: "exact", head: true }).eq("status", "published"),
-    sb.from("payments").select("id", { count: "exact", head: true }).eq("status", "approved"),
-  ]);
-
-  const studentCount = studentRolesRes.count ?? 0;
-  const profilesCount = profilesRes.count ?? 0;
-  const totalLearners = Math.max(studentCount, profilesCount, 4);
-  const coursesCount = coursesRes.count ?? 3;
-  const approvedPayments = paymentsRes.count ?? 1;
-  const rating = Math.min(5.0, Math.round((4.8 + Math.min(0.2, approvedPayments * 0.02)) * 10) / 10);
-
+  // Privileged aggregate only: private role rows remain inaccessible to visitors.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("academy_public_stats");
+  if (error) throw new Error(error.message);
+  const stats = data?.[0];
+  if (!stats) throw new Error("Academy statistics are unavailable.");
   return {
-    learnersCount: totalLearners,
-    coursesCount: Math.max(3, coursesCount),
-    rating: Math.max(4.8, rating),
+    learnersCount: Number(stats.learners_count),
+    coursesCount: Number(stats.courses_count),
+    rating: stats.rating === null ? null : Number(stats.rating),
   };
 });
 
