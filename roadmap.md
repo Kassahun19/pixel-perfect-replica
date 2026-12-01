@@ -1,5 +1,8 @@
 # Ezana Academy roadmap
 
+- [ ] Homepage: replace placeholder totals with database learner/course counts and genuine rating data
+- [ ] Dashboard lists: consistent row limits, filtering, and pagination across roles
+
 - [x] Database: roles, profiles, courses, lessons, payments, enrollments, parents, messages, announcements, audit logs
 - [x] Design system + public pages (Home, About, Courses, Course detail, Contact, Login, Get started)
 - [x] Ezana Pro page (ETB 218 per course, manual payment request)
