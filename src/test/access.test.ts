@@ -31,10 +31,35 @@ describe("course access rules", () => {
     for (const role of ["owner", "admin", "instructor"] as const) {
       expect(hasFreeCreatorAccess([role])).toBe(true);
       expect(isLessonLocked(12, { unlocked: false, signedIn: true, roles: [role] })).toBe(false);
+      expect(
+        isLessonLocked(12, {
+          unlocked: false,
+          signedIn: true,
+          roles: [role],
+          isFreePreview: false,
+        }),
+      ).toBe(false);
     }
     for (const role of ["student", "parent"] as const) {
       expect(hasFreeCreatorAccess([role])).toBe(false);
       expect(isLessonLocked(5, { unlocked: false, signedIn: true, roles: [role] })).toBe(true);
+      expect(
+        isLessonLocked(5, {
+          unlocked: false,
+          signedIn: true,
+          roles: [role],
+          isFreePreview: false,
+        }),
+      ).toBe(true);
     }
+  });
+
+  it("honors explicit video preview metadata for students", () => {
+    expect(
+      isLessonLocked(12, { unlocked: false, signedIn: true, isFreePreview: true }),
+    ).toBe(false);
+    expect(
+      isLessonLocked(2, { unlocked: false, signedIn: true, isFreePreview: false }),
+    ).toBe(true);
   });
 });

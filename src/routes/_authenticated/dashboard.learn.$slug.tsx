@@ -47,13 +47,13 @@ function localFallbackVideo(lessonIndex: number): string {
 function Player() {
   const { slug } = Route.useParams();
   const { lesson: initialLessonId } = Route.useSearch();
-  const { user, isStaff, roles, hasFreeCourseAccess } = useAuth();
+  const { user, isStaff, roles, hasFreeCourseAccess, loading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery(courseQuery(slug));
   const courseId = data?.course.id;
   const { data: unlockedFromDb = false } = useQuery({
     queryKey: ["unlocked", courseId, user?.id, isStaff, hasFreeCourseAccess],
-    enabled: !!courseId && !!user && !hasFreeCourseAccess,
+    enabled: !authLoading && !!courseId && !!user && !hasFreeCourseAccess,
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnMount: "always",
@@ -121,15 +121,14 @@ function Player() {
   const currentId = current?.id;
   const currentMeta = current ? videoMetaMap.get(current.id) : undefined;
   const currentLocked = current
-    ? canViewDrafts || unlocked
+    ? canViewDrafts
       ? false
-      : user
-        ? currentMeta?.isFreePreview === true
-          ? false
-          : currentMeta?.isFreePreview === false && !unlocked
-            ? true
-            : isLessonLocked(activeIndex, { unlocked, signedIn: true })
-        : true
+      : isLessonLocked(activeIndex, {
+          unlocked,
+          signedIn: Boolean(user),
+          roles,
+          isFreePreview: currentMeta?.isFreePreview,
+        })
     : true;
   const { data: completedLessons = [] } = useQuery({
     queryKey: ["lesson-progress", courseId, user?.id],
@@ -219,7 +218,7 @@ function Player() {
     },
   });
 
-  if (isLoading) return <LoadingBlock />;
+  if (isLoading || authLoading) return <LoadingBlock />;
   if (!data) return <p>Course not found.</p>;
 
   return (
@@ -350,13 +349,14 @@ function Player() {
           {visiblePlaylist.length > 0 ? (
             visiblePlaylist.map((l) => {
               const lessonMeta = videoMetaMap.get(l.id);
-              const locked = !user
-                ? true
-                : lessonMeta?.isFreePreview === true
-                  ? false
-                  : lessonMeta?.isFreePreview === false && !unlocked
-                    ? true
-                    : isLessonLocked(l.originalIndex, { unlocked, signedIn: true });
+              const locked = canViewDrafts
+                ? false
+                : isLessonLocked(l.originalIndex, {
+                    unlocked,
+                    signedIn: Boolean(user),
+                    roles,
+                    isFreePreview: lessonMeta?.isFreePreview,
+                  });
               const inner = (
                 <>
                   <span className="w-6 shrink-0 text-xs font-bold tabular-nums text-primary">

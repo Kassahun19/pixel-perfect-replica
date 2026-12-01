@@ -17,10 +17,18 @@ export function isFreeLesson(index: number): boolean {
 
 export function isLessonLocked(
   index: number,
-  opts: { unlocked: boolean; signedIn: boolean; roles?: readonly string[] | undefined },
+  opts: {
+    unlocked: boolean;
+    signedIn: boolean;
+    roles?: readonly string[] | undefined;
+    isFreePreview?: boolean | null | undefined;
+  },
 ): boolean {
   if (!opts.signedIn) return true;
+  // Creator access always wins, including when video metadata marks a lesson as Pro-only.
   if (opts.unlocked || hasFreeCreatorAccess(opts.roles)) return false;
+  if (opts.isFreePreview === true) return false;
+  if (opts.isFreePreview === false) return true;
   return !isFreeLesson(index);
 }
 

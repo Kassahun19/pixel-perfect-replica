@@ -83,6 +83,7 @@ export function StudentMyCoursesModule({
   onStartCourse: (courseId: string, lessonId?: string) => void;
 }) {
   const { db, workspace, maps } = data;
+  const { roles } = useAuth();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "in_progress" | "completed">("all");
   const [page, setPage] = useState(1);
@@ -328,6 +329,7 @@ export function StudentMyCoursesModule({
                     const locked = isLessonLocked(idx, {
                       unlocked: maps.paidCourseIdSet.has(detailCourse.id),
                       signedIn: true,
+                      roles,
                     });
                     return (
                       <div
@@ -753,6 +755,7 @@ export function StudentContinueLearningModule({
   onNavigate: (menu: StudentSubmenuId) => void;
 }) {
   const { db, maps, markLessonComplete, mutating } = data;
+  const { roles } = useAuth();
   const activeCourse =
     (selectedCourseId ? maps.coursesById.get(selectedCourseId) : null) ??
     maps.myCourses[0] ??
@@ -796,11 +799,12 @@ export function StudentContinueLearningModule({
   const unlocked = activeCourse ? maps.paidCourseIdSet.has(activeCourse.id) : false;
   const activeMeta = recommendedLesson ? videoMetaMap.get(recommendedLesson.id) : undefined;
   const isLocked = recommendedLesson
-    ? activeMeta?.isFreePreview === true
-      ? false
-      : activeMeta?.isFreePreview === false && !unlocked
-        ? true
-        : isLessonLocked(activeIndex, { unlocked, signedIn: true })
+    ? isLessonLocked(activeIndex, {
+        unlocked,
+        signedIn: true,
+        roles,
+        isFreePreview: activeMeta?.isFreePreview,
+      })
     : false;
   const isComplete = recommendedLesson
     ? maps.completedLessonIdSet.has(recommendedLesson.id)
@@ -982,7 +986,12 @@ export function StudentContinueLearningModule({
           <div className="max-h-[460px] divide-y divide-border overflow-y-auto">
             {lessons.map((l, idx) => {
               const done = maps.completedLessonIdSet.has(l.id);
-              const locked = isLessonLocked(idx, { unlocked, signedIn: true });
+              const locked = isLessonLocked(idx, {
+                unlocked,
+                signedIn: true,
+                roles,
+                isFreePreview: videoMetaMap.get(l.id)?.isFreePreview,
+              });
               const active = recommendedLesson?.id === l.id;
               return (
                 <button
