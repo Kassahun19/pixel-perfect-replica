@@ -553,6 +553,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      academy_public_stats: {
+        Args: never
+        Returns: {
+          courses_count: number
+          learners_count: number
+          rating: number
+        }[]
+      }
       can_access_lesson: {
         Args: { _lesson: string; _user: string }
         Returns: boolean
