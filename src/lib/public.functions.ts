@@ -36,6 +36,7 @@ export type PublicCourse = {
   image_url: string | null;
   level: string;
   duration_hours: number;
+  total_minutes?: number;
   objectives: string[];
   category: { name: string; slug: string } | null;
   lesson_count: number;
@@ -46,24 +47,47 @@ export const listPublicCourses = createServerFn({ method: "GET" }).handler(async
   const { data, error } = await sb
     .from("courses")
     .select(
-      "id,title,slug,short_description,description,image_url,level,duration_hours,objectives,created_at,categories(name,slug),lessons(count)",
+      "id,title,slug,short_description,description,image_url,level,duration_hours,objectives,created_at,categories(name,slug),lessons(id,duration_minutes)",
     )
     .eq("status", "published")
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []).map((c) => ({
-    id: c.id,
-    title: c.title,
-    slug: c.slug,
-    short_description: c.short_description,
-    description: c.description,
-    image_url: c.image_url,
-    level: c.level,
-    duration_hours: c.duration_hours,
-    objectives: c.objectives,
-    category: c.categories ? { name: c.categories.name, slug: c.categories.slug } : null,
-    lesson_count: (c.lessons as unknown as { count: number }[])?.[0]?.count ?? 0,
-  })) as PublicCourse[];
+  const { listVideoMetadataForCourse } = await import("@/lib/course-videos/store.server");
+
+  return (data ?? []).map((c) => {
+    const lessonRows = Array.isArray(c.lessons)
+      ? (c.lessons as unknown as Array<{ id: string; duration_minutes?: number | null }>)
+      : [];
+    const metaByLesson = new Map(
+      listVideoMetadataForCourse(c.id).map((m) => [m.lessonId, m]),
+    );
+    const visibleLessons = lessonRows.filter((l) => metaByLesson.get(l.id)?.published !== false);
+    const totalSeconds = visibleLessons.reduce((sum, l) => {
+      const meta = metaByLesson.get(l.id);
+      const mins = Math.max(0, Number(l.duration_minutes ?? 0));
+      if (mins > 0) return sum + mins * 60;
+      if (meta?.durationSeconds && meta.durationSeconds > 0) return sum + meta.durationSeconds;
+      return sum;
+    }, 0);
+    const computedMinutes = totalSeconds > 0 ? Math.max(1, Math.round(totalSeconds / 60)) : 0;
+    const total_minutes =
+      computedMinutes > 0 ? computedMinutes : c.duration_hours > 0 ? c.duration_hours * 60 : 0;
+
+    return {
+      id: c.id,
+      title: c.title,
+      slug: c.slug,
+      short_description: c.short_description,
+      description: c.description,
+      image_url: c.image_url,
+      level: c.level,
+      duration_hours: total_minutes >= 60 ? Math.round(total_minutes / 60) : c.duration_hours,
+      total_minutes,
+      objectives: c.objectives,
+      category: c.categories ? { name: c.categories.name, slug: c.categories.slug } : null,
+      lesson_count: visibleLessons.length,
+    };
+  }) as PublicCourse[];
 });
 
 export const getPublicCourse = createServerFn({ method: "GET" })
@@ -92,11 +116,21 @@ export const getPublicCourse = createServerFn({ method: "GET" })
     );
     const fetchedLessons = (lessons ?? [])
       .filter((lesson) => metaByLesson.get(lesson.id)?.published !== false)
-      .map((lesson) => ({
-        ...lesson,
-        title: replaceChannelBranding(lesson.title),
-        description: metaByLesson.get(lesson.id)?.originalFilename ?? null,
-      }));
+      .map((lesson) => {
+        const meta = metaByLesson.get(lesson.id);
+        const durationMinutes =
+          lesson.duration_minutes > 0
+            ? lesson.duration_minutes
+            : meta?.durationSeconds && meta.durationSeconds > 0
+              ? Math.max(1, Math.round(meta.durationSeconds / 60))
+              : lesson.duration_minutes;
+        return {
+          ...lesson,
+          duration_minutes: durationMinutes,
+          title: replaceChannelBranding(lesson.title),
+          description: meta?.originalFilename ?? null,
+        };
+      });
     const FLAG_ON = ["on", "true", "1", "yes"].includes(
       (process.env["VIDEO_RELEVANCE_FILTER"] ?? "off").toLowerCase().trim(),
     );

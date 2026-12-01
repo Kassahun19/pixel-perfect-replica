@@ -209,7 +209,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
         <ol className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
           {visibleLessons.map((l) => {
             const lessonNumber = String(l.originalIndex + 1).padStart(2, "0");
-            const durationText = l.duration_minutes > 0 ? `${l.duration_minutes} min` : "< 1 min";
+            const durationText = l.duration_minutes > 0 ? formatMinutesSummary(l.duration_minutes) : "< 1 min";
             const accessible = l.isFree || unlocked;
             const rowBody = (
               <>

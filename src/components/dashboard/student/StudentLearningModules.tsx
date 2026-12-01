@@ -23,6 +23,7 @@ import { displayName, useAuth } from "@/lib/auth";
 import { formatETB, FREE_LESSON_LIMIT, isFreeLesson, isLessonLocked } from "@/lib/access";
 import { paginateRows } from "@/lib/owner/logic";
 import type { CourseRow, LessonRow } from "@/lib/owner/types";
+import { formatCourseDuration } from "@/lib/syllabus";
 import { replaceChannelBranding } from "@/lib/youtube";
 import {
   fetchAuthorizedLessonPlaybackUrl,
@@ -306,7 +307,14 @@ export function StudentMyCoursesModule({
                 <div>
                   <p className="text-muted-foreground">Level & Duration</p>
                   <p className="mt-0.5 font-semibold tabular-nums">
-                    {detailCourse.level} · {detailCourse.duration_hours} hrs
+                    {detailCourse.level} ·{" "}
+                    {formatCourseDuration(
+                      (maps.lessonsByCourse.get(detailCourse.id) ?? []).reduce(
+                        (sum, l) => sum + Math.max(0, Number(l.duration_minutes ?? 0)),
+                        0,
+                      ),
+                      detailCourse.duration_hours,
+                    )}
                   </p>
                 </div>
                 <div>

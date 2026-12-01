@@ -457,6 +457,27 @@ export async function uploadVideoFileToStorage(params: {
   });
 }
 
+export async function syncCourseDurationHours(courseId: string): Promise<number> {
+  if (!courseId) return 0;
+  try {
+    const { data: lessonRows, error: lErr } = await supabase
+      .from("lessons")
+      .select("duration_minutes")
+      .eq("course_id", courseId);
+    if (lErr || !lessonRows) return 0;
+
+    const totalMinutes = lessonRows.reduce(
+      (sum, row) => sum + Math.max(0, Number(row.duration_minutes ?? 0)),
+      0,
+    );
+    const durationHours = totalMinutes >= 60 ? Math.round(totalMinutes / 60) : 0;
+    await supabase.from("courses").update({ duration_hours: durationHours }).eq("id", courseId);
+    return durationHours;
+  } catch {
+    return 0;
+  }
+}
+
 export async function attachUploadedVideoToCourse(params: {
   courseId: string;
   courseStatus?: "draft" | "published" | "archived" | undefined;
@@ -544,6 +565,8 @@ export async function attachUploadedVideoToCourse(params: {
       throw new Error(errJson?.error || "Could not store video metadata.");
     }
 
+    await syncCourseDurationHours(params.courseId);
+
     return { lessonId: createdLesson.id, storagePath: uploaded.storagePath };
   } catch (err) {
     await cleanupOrphanedVideoObject(uploaded.storagePath);
@@ -629,6 +652,8 @@ export async function replaceLessonVideoFile(params: {
       await cleanupOrphanedVideoObject(params.oldStoragePath);
     }
 
+    await syncCourseDurationHours(params.courseId);
+
     return { storagePath: uploaded.storagePath };
   } catch (err) {
     await cleanupOrphanedVideoObject(uploaded.storagePath);
@@ -684,6 +709,8 @@ export async function deleteCourseLessonAndVideo(params: {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     },
   ).catch(() => {});
+
+  await syncCourseDurationHours(params.courseId);
 }
 
 export async function reorderCourseLessons(params: {

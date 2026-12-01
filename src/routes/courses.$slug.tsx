@@ -7,6 +7,7 @@ import { PublicLayout } from "@/components/site/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { courseQuery } from "@/lib/queries";
 import { FREE_LESSON_LIMIT, formatETB } from "@/lib/access";
+import { formatCourseDuration } from "@/lib/syllabus";
 import { useAuth } from "@/lib/auth";
 import { checkCourseUnlockedForUser, subscribeToUserPaymentUnlocks } from "@/lib/payments/unlock";
 import { CourseThumbnail } from "@/components/site/CourseThumbnail";
@@ -105,7 +106,7 @@ function CourseDetail() {
               </span>
               <span className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-gold" />
-                {Math.round((totalMin / 60) * 10) / 10}h of video
+                {formatCourseDuration(totalMin, course.duration_hours)} of video
               </span>
               <span className="flex items-center gap-2">
                 <Signal className="h-4 w-4 text-gold" />

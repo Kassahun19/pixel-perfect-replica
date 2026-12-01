@@ -88,7 +88,8 @@ import {
   processQueuedVideoUploads,
   type QueuedLessonVideo,
 } from "@/components/dashboard/CourseVideoUploadQueue";
-import { updateLessonVideoMetadata } from "@/lib/course-videos/api";
+import { syncCourseDurationHours, updateLessonVideoMetadata } from "@/lib/course-videos/api";
+import { formatCourseDuration, formatMinutesSummary } from "@/lib/syllabus";
 import type { OwnerDataHandle } from "./useOwnerData";
 
 function slugify(val: string) {
@@ -364,7 +365,7 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
       }
 
       if (totalMinutes > 0) {
-        const hrs = Math.max(1, Math.round(totalMinutes / 60));
+        const hrs = totalMinutes >= 60 ? Math.round(totalMinutes / 60) : 0;
         await supabase.from("courses").update({ duration_hours: hrs }).eq("id", editing.id);
         setForm((f) => ({ ...f, duration_hours: String(hrs) }));
       }
@@ -526,6 +527,7 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
             return;
           }
         }
+        await syncCourseDurationHours(savedId);
       }
 
       await logAudit(editing ? "course_updated" : "course_created", "course", savedId, {
@@ -612,7 +614,12 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
             const inst = course.instructor_id
               ? maps.profilesById.get(course.instructor_id)
               : undefined;
-            const lessons = (maps.lessonsByCourse.get(course.id) ?? []).length;
+            const courseLessons = maps.lessonsByCourse.get(course.id) ?? [];
+            const lessons = courseLessons.length;
+            const totalMinutes = courseLessons.reduce(
+              (sum, l) => sum + Math.max(0, Number(l.duration_minutes ?? 0)),
+              0,
+            );
             const learners = new Set(
               db.enrollments.filter((e) => e.course_id === course.id).map((e) => e.user_id),
             ).size;
@@ -639,7 +646,7 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
                     <span>Price: {formatETB(meta?.priceEtb ?? 218)}</span>
                     <span>Enrollment: {meta?.enrollmentMode ?? "open"}</span>
                     <span>
-                      {lessons} lessons · {course.duration_hours} hrs
+                      {lessons} lessons · {formatCourseDuration(totalMinutes, course.duration_hours)}
                     </span>
                     <span>{learners} learners</span>
                     <span className="col-span-2 truncate">
@@ -2175,7 +2182,7 @@ export function ELearningResourcesModule({ data }: { data: OwnerDataHandle }) {
                   </span>
                 </div>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {l.duration_minutes}m
+                  {l.duration_minutes > 0 ? formatMinutesSummary(l.duration_minutes) : "< 1 min"}
                 </span>
               </div>
             ))}

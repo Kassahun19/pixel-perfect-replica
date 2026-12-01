@@ -84,7 +84,8 @@ import {
   processQueuedVideoUploads,
   type QueuedLessonVideo,
 } from "@/components/dashboard/CourseVideoUploadQueue";
-import { updateLessonVideoMetadata } from "@/lib/course-videos/api";
+import { syncCourseDurationHours, updateLessonVideoMetadata } from "@/lib/course-videos/api";
+import { formatCourseDuration } from "@/lib/syllabus";
 import type { InstructorDataHandle } from "./useInstructorData";
 
 function slugify(val: string) {
@@ -409,7 +410,7 @@ export function InstructorCoursesModule({
       }
 
       if (totalMinutes > 0) {
-        const hrs = Math.max(1, Math.round(totalMinutes / 60));
+        const hrs = totalMinutes >= 60 ? Math.round(totalMinutes / 60) : 0;
         await supabase.from("courses").update({ duration_hours: hrs }).eq("id", editing.id);
         setForm((f) => ({ ...f, duration_hours: String(hrs) }));
       }
@@ -585,6 +586,8 @@ export function InstructorCoursesModule({
           }
         }
 
+        await syncCourseDurationHours(savedId);
+
         await logAudit(
           editing ? "instructor_course_updated" : "instructor_course_created",
           "course",
@@ -706,6 +709,10 @@ export function InstructorCoursesModule({
             <div className="grid gap-4 md:grid-cols-2">
               {paged.items.map((course) => {
                 const lessons = maps.lessonsByCourse.get(course.id) ?? [];
+                const totalMinutes = lessons.reduce(
+                  (sum, l) => sum + Math.max(0, Number(l.duration_minutes ?? 0)),
+                  0,
+                );
                 const courseEnrollments = db.enrollments.filter((e) => e.course_id === course.id);
                 const courseProgress = db.progress.filter((p) => p.course_id === course.id);
                 const completionPct =
@@ -743,7 +750,10 @@ export function InstructorCoursesModule({
                           {course.short_description}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-                          <span>{lessons.length} lessons</span>
+                          <span>
+                            {lessons.length} lessons ·{" "}
+                            {formatCourseDuration(totalMinutes, course.duration_hours)}
+                          </span>
                           <span>{courseEnrollments.length} enrolled</span>
                           <span>{completionPct}% avg completion</span>
                         </div>

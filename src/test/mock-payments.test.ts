@@ -205,4 +205,44 @@ describe("mock owner & payment receipt workflows", () => {
       expect(proMedia?.video_url).toBe("/videos/lesson-pro.mp4");
     }
   });
+
+  it("hydrates lesson durations for courses stored with duration_hours = 0", async () => {
+    const sb = createMockSupabaseClient();
+    await sb.auth.signUp({
+      email: "owner@ezanaacademy.et",
+      password: "Password123",
+      options: { data: { first_name: "Ezana", last_name: "Owner" } },
+    });
+
+    const { data: htmlCourse, error: cErr } = await sb
+      .from("courses")
+      .insert({
+        title: "HTML Full Course",
+        slug: "html-full-course-test",
+        short_description: "Master HTML",
+        description: "Master HTML from beginner to advanced",
+        level: "Beginner",
+        duration_hours: 0,
+        status: "published",
+      })
+      .select("id")
+      .single();
+    expect(cErr).toBeNull();
+
+    await sb.from("lessons").insert([
+      { course_id: htmlCourse!.id, title: "Intro", position: 1, duration_minutes: 14 },
+      { course_id: htmlCourse!.id, title: "Tags", position: 2, duration_minutes: 21 },
+    ]);
+
+    const { data: hydrated, error: qErr } = await sb
+      .from("courses")
+      .select("id,duration_hours,lessons(id,duration_minutes)")
+      .eq("id", htmlCourse!.id)
+      .single();
+    expect(qErr).toBeNull();
+    const lessons = hydrated?.lessons as unknown as Array<{ id: string; duration_minutes: number }>;
+    expect(lessons).toHaveLength(2);
+    const totalMinutes = lessons.reduce((sum, l) => sum + l.duration_minutes, 0);
+    expect(totalMinutes).toBe(35);
+  });
 });

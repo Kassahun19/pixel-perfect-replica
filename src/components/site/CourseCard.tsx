@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Clock, PlayCircle, Sparkles } from "lucide-react";
 import type { PublicCourse } from "@/lib/public.functions";
 import { FREE_LESSON_LIMIT, formatETB } from "@/lib/access";
+import { formatCourseDuration } from "@/lib/syllabus";
 import { CourseThumbnail } from "@/components/site/CourseThumbnail";
 
 export function CourseCard({ course, index = 0 }: { course: PublicCourse; index?: number }) {
@@ -36,7 +37,7 @@ export function CourseCard({ course, index = 0 }: { course: PublicCourse; index?
         <div className="mt-auto flex items-center justify-between pt-6 text-sm">
           <div className="flex items-center gap-4 text-muted-foreground">
             <span className="flex items-center gap-1"><PlayCircle className="h-4 w-4" />{course.lesson_count}</span>
-            <span className="flex items-center gap-1"><Clock className="h-4 w-4" />{course.duration_hours}h</span>
+            <span className="flex items-center gap-1"><Clock className="h-4 w-4" />{formatCourseDuration(course.total_minutes, course.duration_hours)}</span>
           </div>
           <span className="font-display text-lg font-semibold text-primary">{formatETB()}</span>
         </div>

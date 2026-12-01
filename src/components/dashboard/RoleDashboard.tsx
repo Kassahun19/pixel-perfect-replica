@@ -28,6 +28,8 @@ import {
   type YouTubeChannelVideo,
 } from "@/lib/youtube";
 import { cn } from "@/lib/utils";
+import { syncCourseDurationHours } from "@/lib/course-videos/api";
+import { formatCourseDuration } from "@/lib/syllabus";
 import { CourseThumbnail } from "@/components/site/CourseThumbnail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -376,6 +378,7 @@ function LegacyRoleDashboard({
         lesson_id: lesson.id, video_url: `https://www.youtube.com/watch?v=${youtubeVideos[lesson.position - lessonStart - 1]!.id}`,
       })));
       if (mediaResult.error) { setBusy(false); toast.error(`Lessons saved, but video links could not be added: ${mediaResult.error.message}`); return; }
+      await syncCourseDurationHours(savedCourseId);
     }
     setBusy(false);
     setCourseDialog(false);
@@ -749,9 +752,10 @@ function CoursesSection({ role, data, userId, search, setSearch, onAdd, onEdit, 
     <div className="mb-4 flex justify-end"><SearchBox value={search} onChange={setSearch} placeholder="Find a course" /></div>
     {courses.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{courses.map((course) => {
       const enrolled = userId ? enrollmentFor(userId, course.id) : false;
+      const totalMinutes = (lessonsByCourse.get(course.id) ?? []).reduce((sum, l) => sum + Math.max(0, Number(l.duration_minutes ?? 0)), 0);
       return <article key={course.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         <CourseThumbnail imageUrl={course.image_url} course={course} alt={course.title} className="aspect-video w-full" />
-        <div className="p-5"><div className="mb-2 flex items-start justify-between gap-2"><h2 className="font-semibold leading-snug">{course.title}</h2><Badge variant={course.status === "published" ? "success" : course.status === "archived" ? "muted" : "gold"}>{course.status}</Badge></div><p className="min-h-10 line-clamp-2 text-sm text-muted-foreground">{course.short_description}</p><div className="mt-4 flex items-center justify-between text-xs text-muted-foreground"><span>{course.level} · {course.duration_hours} hours</span>{role !== "student" && <span>{learnerCount(course.id)} learners</span>}</div>
+        <div className="p-5"><div className="mb-2 flex items-start justify-between gap-2"><h2 className="font-semibold leading-snug">{course.title}</h2><Badge variant={course.status === "published" ? "success" : course.status === "archived" ? "muted" : "gold"}>{course.status}</Badge></div><p className="min-h-10 line-clamp-2 text-sm text-muted-foreground">{course.short_description}</p><div className="mt-4 flex items-center justify-between text-xs text-muted-foreground"><span>{course.level} · {formatCourseDuration(totalMinutes, course.duration_hours)}</span>{role !== "student" && <span>{learnerCount(course.id)} learners</span>}</div>
           <div className="mt-4 flex flex-wrap gap-2">{role === "student" && course.status === "published" && <>{enrolled ? <Button asChild size="sm" variant="emerald"><Link to="/dashboard/learn/$slug" params={{ slug: course.slug }}>Continue learning <ArrowRight /></Link></Button> : <Button size="sm" variant="emerald" disabled={busy} onClick={() => void onEnroll(course)}>Enroll</Button>}<Button asChild size="sm" variant="outline"><Link to="/dashboard/learn/$slug" params={{ slug: course.slug }}>Preview</Link></Button></>}
             {editable && <Button size="sm" variant="outline" onClick={() => onEdit(course)}>Edit</Button>}
             {staff && course.status !== "archived" && <ConfirmButton trigger={<Button size="sm" variant="outline" disabled={busy}><Archive className="h-4 w-4" /> Archive</Button>} title="Archive this course?" description="It will no longer appear in the public catalog. Existing course and payment records remain in place." confirmLabel="Archive course" onConfirm={() => void onArchive(course)} />}
@@ -890,7 +894,7 @@ function CourseEditor({ open, course, existingLessons, role, userId, instructors
         const existingMinutes = existingLessons.reduce((sum, l) => sum + l.duration_minutes, 0);
         const totalMinutes = existingMinutes + Math.round(selectedSeconds / 60);
         if (autoDurationHours && totalMinutes > 0) {
-          set("duration_hours", String(Math.max(1, Math.round(totalMinutes / 60))));
+          set("duration_hours", String(totalMinutes >= 60 ? Math.round(totalMinutes / 60) : 0));
         }
       }
     } catch (error) {
@@ -1023,7 +1027,7 @@ function CourseEditor({ open, course, existingLessons, role, userId, instructors
         }
       }
 
-      const nextHours = totalMinutes > 0 ? Math.max(1, Math.round(totalMinutes / 60)) : course.duration_hours;
+      const nextHours = totalMinutes >= 60 ? Math.round(totalMinutes / 60) : 0;
       if (nextHours !== course.duration_hours) {
         const { error: courseErr } = await supabase.from("courses").update({ duration_hours: nextHours }).eq("id", course.id);
         if (courseErr) throw new Error(courseErr.message);
@@ -1170,7 +1174,7 @@ function CourseEditor({ open, course, existingLessons, role, userId, instructors
                           .reduce((sum, v) => sum + v.durationSeconds, 0);
                         const existingMinutes = existingLessons.reduce((sum, l) => sum + l.duration_minutes, 0);
                         const totalMinutes = existingMinutes + Math.round(selectedSeconds / 60);
-                        set("duration_hours", totalMinutes > 0 ? String(Math.max(1, Math.round(totalMinutes / 60))) : "0");
+                        set("duration_hours", totalMinutes >= 60 ? String(Math.round(totalMinutes / 60)) : "0");
                       }
                     }}
                   />
@@ -1224,7 +1228,7 @@ function LearningSection({ role, data, userId, childId, selectedChildProfile, co
   return <>
     <PageHeader title={role === "parent" ? `${selectedChildProfile ? displayName(selectedChildProfile) + "’s" : "Child"} course progress` : "My learning"} description={role === "parent" ? "Read-only progress for the selected linked child." : "Pick up a course, track lesson completion, and discover what’s next."} />
     {enrollmentRows.length ? <div className="grid gap-4 md:grid-cols-2">{enrollmentRows.map((e) => { const course = coursesById.get(e.course_id); const complete = data.progress.filter((p) => p.user_id === learnerId && p.course_id === e.course_id).length; const total = lessonsByCourse.get(e.course_id)?.length ?? 0; if (!course) return null; return <article key={e.id} className="rounded-2xl border border-border bg-card p-5 shadow-soft"><div className="mb-3 flex items-center gap-3"><CourseThumbnail imageUrl={course.image_url} course={course} alt={course.title} className="h-14 w-24 shrink-0 rounded-xl" /><div className="min-w-0"><h2 className="truncate font-semibold">{course.title}</h2><p className="text-xs text-muted-foreground">Enrolled {dateLabel(e.created_at)}</p></div></div><ProgressRow course={course} completed={complete} total={total} /><div className="mt-4">{role === "student" ? <Button asChild variant="emerald" size="sm"><Link to="/dashboard/learn/$slug" params={{ slug: course.slug }}>Continue learning <ArrowRight /></Link></Button> : <Badge variant="secondary">Read only parent view</Badge>}</div></article>; })}</div> : <EmptyState title="No enrolled courses" text={role === "parent" ? "This child has not enrolled in a course yet." : "Enroll in a course to keep your learning progress in one place."} icon={BookOpen} action={role === "student" ? <Button asChild variant="emerald"><Link to="/courses">Browse catalog</Link></Button> : undefined} />}
-    {role === "student" && available.length > 0 && <Panel title="Recommended courses" className="mt-6"><div className="grid gap-3 sm:grid-cols-2">{available.slice(0, 4).map((course) => <div key={course.id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-4"><div className="flex min-w-0 items-center gap-3"><CourseThumbnail imageUrl={course.image_url} course={course} alt={course.title} className="h-12 w-20 shrink-0 rounded-xl" /><div className="min-w-0"><p className="truncate font-semibold">{course.title}</p><p className="text-xs text-muted-foreground">{course.level} · {course.duration_hours} hours</p></div></div><Button size="sm" variant="outline" disabled={busy || enrolled(userId, course.id)} onClick={() => void onEnroll(course)}><Plus className="h-4 w-4" /> Enroll</Button></div>)}</div></Panel>}
+    {role === "student" && available.length > 0 && <Panel title="Recommended courses" className="mt-6"><div className="grid gap-3 sm:grid-cols-2">{available.slice(0, 4).map((course) => { const totalMinutes = (lessonsByCourse.get(course.id) ?? []).reduce((sum, l) => sum + Math.max(0, Number(l.duration_minutes ?? 0)), 0); return <div key={course.id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-4"><div className="flex min-w-0 items-center gap-3"><CourseThumbnail imageUrl={course.image_url} course={course} alt={course.title} className="h-12 w-20 shrink-0 rounded-xl" /><div className="min-w-0"><p className="truncate font-semibold">{course.title}</p><p className="text-xs text-muted-foreground">{course.level} · {formatCourseDuration(totalMinutes, course.duration_hours)}</p></div></div><Button size="sm" variant="outline" disabled={busy || enrolled(userId, course.id)} onClick={() => void onEnroll(course)}><Plus className="h-4 w-4" /> Enroll</Button></div>; })}</div></Panel>}
   </>;
 }
 

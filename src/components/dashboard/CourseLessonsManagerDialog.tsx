@@ -30,6 +30,7 @@ import {
   fetchCourseVideoMetadata,
   reorderCourseLessons,
   replaceLessonVideoFile,
+  syncCourseDurationHours,
   updateLessonVideoMetadata,
   type CourseVideoMetadataItem,
 } from "@/lib/course-videos/api";
@@ -224,6 +225,7 @@ export function CourseLessonsManagerDialog({
         });
       }
 
+      await syncCourseDurationHours(course.id);
       setEditingLesson(null);
       await onRefresh("Lesson updated");
       await loadCourseDetails(course.id, sortedLessons);
@@ -356,6 +358,7 @@ export function CourseLessonsManagerDialog({
         published: true,
         isFreePreview: false,
       });
+      await syncCourseDurationHours(course.id);
       setShowUrlForm(false);
       await onRefresh("Lesson added to course");
     } catch (err) {

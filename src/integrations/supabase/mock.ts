@@ -478,6 +478,13 @@ function hydrateRow(table: string, row: Row, selectStr: string): Row {
     if (selectStr.includes("lessons(count)")) {
       const count = tables["lessons"]!.filter((l) => l["course_id"] === row["id"]).length;
       out["lessons"] = [{ count }];
+    } else if (selectStr.includes("lessons(")) {
+      out["lessons"] = tables["lessons"]!
+        .filter((l) => l["course_id"] === row["id"])
+        .map((l) => ({
+          id: l["id"],
+          duration_minutes: Number(l["duration_minutes"] ?? 0),
+        }));
     }
   }
   return out;

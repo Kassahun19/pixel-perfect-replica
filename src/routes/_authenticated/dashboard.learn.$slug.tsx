@@ -24,7 +24,7 @@ import {
 } from "@/lib/course-videos/api";
 import { parseStoredCourseVideoPath } from "@/lib/course-videos/utils";
 import { replaceChannelBranding } from "@/lib/youtube";
-import { filterAndSortLessons, type LessonAccessFilter } from "@/lib/syllabus";
+import { filterAndSortLessons, formatMinutesSummary, type LessonAccessFilter } from "@/lib/syllabus";
 import { Button } from "@/components/ui/button";
 import { LoadingBlock } from "@/components/dashboard/ui";
 import { VideoPlayer } from "@/components/dashboard/VideoPlayer";
@@ -371,7 +371,7 @@ function Player() {
                     <span className="line-clamp-2 text-sm font-medium">{l.title}</span>
                   </div>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                    {l.duration_minutes > 0 ? `${l.duration_minutes} min` : "< 1 min"}
+                    {l.duration_minutes > 0 ? formatMinutesSummary(l.duration_minutes) : "< 1 min"}
                   </span>
                   {locked ? (
                     <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />

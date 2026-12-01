@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   filterAndSortLessons,
+  formatCourseDuration,
   formatMinutesSummary,
   getPageNumbers,
   type SyllabusLesson,
@@ -67,5 +68,10 @@ describe("CourseSyllabus filtering, sorting, and pagination", () => {
     expect(getPageNumbers(5, 10)).toEqual([1, "ellipsis", 4, 5, 6, "ellipsis", 10]);
     expect(formatMinutesSummary(45)).toBe("45 min");
     expect(formatMinutesSummary(125)).toBe("2h 5m");
+    expect(formatCourseDuration(25, 0)).toBe("25 min");
+    expect(formatCourseDuration(60, 0)).toBe("1h");
+    expect(formatCourseDuration(95, 0)).toBe("1h 35m");
+    expect(formatCourseDuration(0, 4)).toBe("4h");
+    expect(formatCourseDuration(0, 0)).toBe("0 min");
   });
 });

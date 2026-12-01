@@ -85,3 +85,17 @@ export function formatMinutesSummary(totalMinutes: number): string {
   const mins = totalMinutes % 60;
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 }
+
+export function formatCourseDuration(
+  totalMinutes: number | null | undefined,
+  fallbackHours?: number | null | undefined,
+): string {
+  const resolvedMinutes =
+    typeof totalMinutes === "number" && Number.isFinite(totalMinutes) && totalMinutes > 0
+      ? Math.round(totalMinutes)
+      : typeof fallbackHours === "number" && Number.isFinite(fallbackHours) && fallbackHours > 0
+        ? Math.round(fallbackHours * 60)
+        : 0;
+  return formatMinutesSummary(resolvedMinutes);
+}
+
