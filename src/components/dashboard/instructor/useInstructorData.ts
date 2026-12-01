@@ -83,7 +83,8 @@ export function useInstructorWorkspace(activeRoles: AppRole[]) {
           .from("courses")
           .select("*")
           .eq("instructor_id", uid)
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
         supabase.from("categories").select("*").order("name"),
         supabase
           .from("announcements")

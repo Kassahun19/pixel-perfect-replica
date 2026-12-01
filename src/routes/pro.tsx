@@ -86,7 +86,7 @@ function Pro() {
             Upgrade to unlock {target ? <span className="text-gold-gradient italic">{target.title}</span> : "the full course"}
           </h1>
           <p className="mt-5 animate-fade-up text-lg text-deep-muted [animation-delay:200ms]">
-            You've used your {FREE_LESSON_LIMIT} free videos. Pay {formatETB()} once to watch the rest of this course.
+            You've used your {FREE_LESSON_LIMIT} free {FREE_LESSON_LIMIT === 1 ? "preview video" : "videos"}. Pay {formatETB()} once to watch the rest of this course.
           </p>
         </div>
       </section>

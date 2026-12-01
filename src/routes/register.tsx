@@ -16,7 +16,7 @@ export const Route = createFileRoute("/register")({
   head: () => ({
     meta: [
       { title: "Get started — Ezana Academy" },
-      { name: "description", content: "Create your free Ezana Academy account and watch 5 free videos in every course." },
+      { name: "description", content: "Create your free Ezana Academy account and watch 1 free preview video in every course." },
       { property: "og:title", content: "Get started — Ezana Academy" },
       { property: "og:description", content: "Create a free account and start learning today." },
       { property: "og:type", content: "website" },
@@ -96,7 +96,7 @@ function Register() {
   }
 
   return (
-    <AuthShell title="Create your account" subtitle="Start free. Watch 5 videos in every course.">
+    <AuthShell title="Create your account" subtitle="Start free. Watch 1 preview video in every course.">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">

@@ -26,7 +26,8 @@ export function CourseCard({ course, index = 0 }: { course: PublicCourse; index?
           </span>
         )}
         <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-full bg-gold px-3 py-1 text-xs font-bold text-gold-foreground">
-          <Sparkles className="h-3.5 w-3.5" /> {FREE_LESSON_LIMIT} free videos
+          <Sparkles className="h-3.5 w-3.5" /> {FREE_LESSON_LIMIT} free{" "}
+          {FREE_LESSON_LIMIT === 1 ? "video" : "videos"}
         </span>
       </div>
       <div className="flex flex-1 flex-col p-6">

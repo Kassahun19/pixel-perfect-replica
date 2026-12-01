@@ -696,7 +696,7 @@ export function CourseLessonsManagerDialog({
                   }
                   className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
-                  <option value="default">Default (First 5 lessons free)</option>
+                  <option value="default">Default (First lesson free preview)</option>
                   <option value="free">Free Preview</option>
                   <option value="paid">Paid / Enrolled Only</option>
                 </select>

@@ -14,10 +14,10 @@ export const Route = createFileRoute("/")({
       { title: "Ezana Academy — Premium online learning in Ethiopia" },
       {
         name: "description",
-        content: "Learn web development, data science, design, maths, business and English online. Watch 5 videos free in every course.",
+        content: "Learn web development, data science, design, maths, business and English online. Watch 1 video free as a preview in every course.",
       },
       { property: "og:title", content: "Ezana Academy — Premium online learning in Ethiopia" },
-      { property: "og:description", content: "Practical online courses taught by experienced instructors. 5 free videos in every course." },
+      { property: "og:description", content: "Practical online courses taught by experienced instructors. 1 free preview video in every course." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -108,7 +108,9 @@ function Home() {
                   <PlayCircle className="h-6 w-6" />
                 </span>
                 <div>
-                  <p className="text-sm font-bold">{FREE_LESSON_LIMIT} free videos</p>
+                  <p className="text-sm font-bold">
+                    {FREE_LESSON_LIMIT} free {FREE_LESSON_LIMIT === 1 ? "video" : "videos"}
+                  </p>
                   <p className="text-xs text-muted-foreground">in every course</p>
                 </div>
               </div>
@@ -174,14 +176,19 @@ function Home() {
             <p className="text-xs font-bold uppercase tracking-[0.3em] text-primary">How it works</p>
             <h2 className="mt-3 text-4xl font-semibold md:text-5xl">Try first. Upgrade when you love it.</h2>
             <p className="mt-5 text-lg text-muted-foreground">
-              Every course opens with {FREE_LESSON_LIMIT} free tutorial videos. Unlock the whole course with Ezana Pro for a
+              Every course opens with {FREE_LESSON_LIMIT} free preview tutorial{" "}
+              {FREE_LESSON_LIMIT === 1 ? "video" : "videos"}. Unlock the whole course with Ezana Pro for a
               single payment of {formatETB()}.
             </p>
           </div>
           <ol className="space-y-4">
             {[
               { icon: Users, t: "Create your free account", d: "Sign up in under a minute with your email." },
-              { icon: BookOpenCheck, t: `Watch ${FREE_LESSON_LIMIT} free videos`, d: "Open any course from your dashboard and start learning." },
+              {
+                icon: BookOpenCheck,
+                t: `Watch ${FREE_LESSON_LIMIT} free ${FREE_LESSON_LIMIT === 1 ? "video" : "videos"}`,
+                d: "Open any course from your dashboard and start learning.",
+              },
               { icon: Crown, t: `Unlock with Ezana Pro, ${formatETB()}`, d: "Pay by Telebirr or bank and get the full course once your payment is confirmed." },
             ].map((s, i) => (
               <li key={s.t} className="lift flex gap-5 rounded-2xl border border-border bg-card p-6">

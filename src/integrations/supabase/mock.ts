@@ -1,5 +1,6 @@
 import type { AuthChangeEvent, Session, SupabaseClient, User } from "@supabase/supabase-js";
 import type { Database } from "./types";
+import { FREE_LESSON_LIMIT } from "@/lib/access";
 
 type Row = Record<string, unknown>;
 
@@ -122,7 +123,8 @@ const SEED_LESSONS = LESSON_SPECS.map(([slug, pos, title, dur], idx) => ({
 
 const SEED_LESSON_MEDIA = SEED_LESSONS.map((l) => ({
   lesson_id: l.id,
-  video_url: l.position <= 5 ? `/videos/lesson-${l.position}.mp4` : "/videos/lesson-pro.mp4",
+  video_url:
+    l.position <= FREE_LESSON_LIMIT ? `/videos/lesson-${l.position}.mp4` : "/videos/lesson-pro.mp4",
   created_at: "2026-11-19T18:18:52Z",
   updated_at: "2026-11-19T18:18:52Z",
 }));
@@ -152,7 +154,7 @@ const SEED_ANNOUNCEMENTS = [
   {
     id: "44444444-4444-4444-8444-444444444401",
     title: "Welcome to Ezana Academy!",
-    body: "Every course includes 5 free tutorial videos. Unlock the full course with Ezana Pro for just ETB 218.",
+    body: "Every course includes 1 free preview tutorial video. Unlock the full course with Ezana Pro for just ETB 218.",
     audience: null,
     published: true,
     publish_at: "2026-11-19T18:18:52Z",
@@ -663,7 +665,7 @@ class MockQueryBuilder {
           const course = tables["courses"]!.find((c) => c["id"] === lesson["course_id"]);
           if (course && course["instructor_id"] === session.user.id) return true;
           const pos = Number(lesson["position"] ?? 999);
-          if (pos <= 5) return true;
+          if (pos <= FREE_LESSON_LIMIT) return true;
           const unlocked = tables["payments"]!.some(
             (p) =>
               p["course_id"] === lesson["course_id"] &&

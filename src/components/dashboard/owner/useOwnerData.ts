@@ -109,7 +109,7 @@ export function useOwnerWorkspace(activeRoles: AppRole[]) {
       ] = await Promise.all([
         supabase.from("profiles").select("*").order("created_at", { ascending: false }).limit(2000),
         supabase.from("user_roles").select("*"),
-        supabase.from("courses").select("*").order("created_at", { ascending: false }),
+        supabase.from("courses").select("*").order("created_at", { ascending: true }).order("id", { ascending: true }),
         supabase.from("categories").select("*").order("name"),
         supabase.from("lessons").select("*").order("position"),
         supabase

@@ -145,7 +145,9 @@ function CourseDetail() {
               ) : (
                 <>
                   <p className="text-sm text-muted-foreground">
-                    First {FREE_LESSON_LIMIT} videos free · Full course
+                    {FREE_LESSON_LIMIT === 1
+                      ? "First video free preview · Full course"
+                      : `First ${FREE_LESSON_LIMIT} videos free · Full course`}
                   </p>
                   <p className="font-display text-4xl font-semibold text-primary">{formatETB()}</p>
                   <div className="mt-5 grid gap-2">

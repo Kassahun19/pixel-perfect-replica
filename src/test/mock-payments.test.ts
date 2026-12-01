@@ -79,10 +79,14 @@ describe("mock owner & payment receipt workflows", () => {
     expect(lessons?.length).toBeGreaterThanOrEqual(6);
 
     const freeLesson = lessons![0]!;
+    const secondLesson = lessons![1]!;
     const proLesson = lessons![5]!;
 
     const { data: freeMedia } = await sb.from("lesson_media").select("video_url").eq("lesson_id", freeLesson.id).maybeSingle();
     expect(freeMedia?.video_url).toBe("/videos/lesson-1.mp4");
+
+    const { data: secondLockedMedia } = await sb.from("lesson_media").select("video_url").eq("lesson_id", secondLesson.id).maybeSingle();
+    expect(secondLockedMedia).toBeNull();
 
     const { data: lockedMedia } = await sb.from("lesson_media").select("video_url").eq("lesson_id", proLesson.id).maybeSingle();
     expect(lockedMedia).toBeNull();
@@ -104,6 +108,59 @@ describe("mock owner & payment receipt workflows", () => {
 
     const { data: unlockedMedia } = await sb.from("lesson_media").select("video_url").eq("lesson_id", proLesson.id).maybeSingle();
     expect(unlockedMedia?.video_url).toBe("/videos/lesson-pro.mp4");
+  });
+
+  it("orders created courses chronologically ascending (first created first, later after)", async () => {
+    const sb = createMockSupabaseClient();
+    await sb.auth.signUp({
+      email: "owner@ezanaacademy.et",
+      password: "Password123",
+      options: { data: { first_name: "Ezana", last_name: "Owner" } },
+    });
+
+    const { data: createdCourseA, error: errA } = await sb
+      .from("courses")
+      .insert({
+        title: "Course Created First After Seed",
+        slug: "course-created-first-after-seed",
+        short_description: "First",
+        description: "First course",
+        level: "Beginner",
+        duration_hours: 2,
+        status: "published",
+        created_at: "2026-12-01T10:00:00.000Z",
+      })
+      .select("id")
+      .single();
+    expect(errA).toBeNull();
+
+    const { data: createdCourseB, error: errB } = await sb
+      .from("courses")
+      .insert({
+        title: "Course Created Second After Seed",
+        slug: "course-created-second-after-seed",
+        short_description: "Second",
+        description: "Second course",
+        level: "Beginner",
+        duration_hours: 3,
+        status: "published",
+        created_at: "2026-12-01T10:05:00.000Z",
+      })
+      .select("id")
+      .single();
+    expect(errB).toBeNull();
+
+    const { data: orderedCourses } = await sb
+      .from("courses")
+      .select("id,title,created_at")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
+
+    const ids = (orderedCourses ?? []).map((c) => c.id);
+    const idxA = ids.indexOf(createdCourseA!.id);
+    const idxB = ids.indexOf(createdCourseB!.id);
+    expect(idxA).toBeGreaterThan(-1);
+    expect(idxB).toBe(idxA + 1);
   });
 
   it("grants Owner, Admin, and Instructor unrestricted access to Pro lessons without payment", async () => {

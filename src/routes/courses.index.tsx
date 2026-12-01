@@ -14,7 +14,7 @@ export const Route = createFileRoute("/courses/")({
       { title: "Courses — Ezana Academy" },
       { name: "description", content: "Browse every Ezana Academy course: web development, data science, design, mathematics, business and English." },
       { property: "og:title", content: "All courses — Ezana Academy" },
-      { property: "og:description", content: "Every course includes 5 free videos. Unlock the full course for ETB 218." },
+      { property: "og:description", content: "Every course includes 1 free preview video. Unlock the full course for ETB 218." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -49,7 +49,7 @@ function Courses() {
       <PageHero
         eyebrow="Courses"
         title={<>Find the course that <span className="text-gold-gradient italic">moves you forward.</span></>}
-        subtitle="Every course opens with 5 free tutorial videos. Unlock the full course with Ezana Pro for ETB 218."
+        subtitle="Every course opens with 1 free preview tutorial video. Unlock the full course with Ezana Pro for ETB 218."
       />
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">

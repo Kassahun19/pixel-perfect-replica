@@ -314,7 +314,9 @@ export function StudentMyCoursesModule({
                   <p className="mt-0.5 font-semibold">
                     {maps.paidCourseIdSet.has(detailCourse.id)
                       ? "Unlocked (Full Access)"
-                      : `First ${FREE_LESSON_LIMIT} lessons free`}
+                      : FREE_LESSON_LIMIT === 1
+                        ? "First lesson free preview"
+                        : `First ${FREE_LESSON_LIMIT} lessons free`}
                   </p>
                 </div>
               </div>
@@ -914,8 +916,10 @@ export function StudentContinueLearningModule({
                 <Lock className="h-10 w-10 text-gold" />
                 <p className="font-semibold">This lesson requires Ezana Pro access</p>
                 <p className="max-w-md text-xs text-deep-muted">
-                  The first {FREE_LESSON_LIMIT} lessons are free. Submit your payment receipt in
-                  Fees &amp; Payments to unlock the remaining lessons.
+                  {FREE_LESSON_LIMIT === 1
+                    ? "The first lesson is free as a preview."
+                    : `The first ${FREE_LESSON_LIMIT} lessons are free.`}{" "}
+                  Submit your payment receipt in Fees &amp; Payments to unlock the remaining lessons.
                 </p>
                 <Button type="button" variant="hero" onClick={() => onNavigate("make-payment")}>
                   Unlock Course ({formatETB()})

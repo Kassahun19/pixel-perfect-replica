@@ -26,14 +26,14 @@ describe("CourseSyllabus filtering, sorting, and pagination", () => {
     expect(all).toHaveLength(12);
     expect(all[11]?.title).toBe("Hidden Features 99% of Users Don't Know! | Ezana Academy");
     expect(all[0]?.isFree).toBe(true);
-    expect(all[5]?.isFree).toBe(false);
+    expect(all[1]?.isFree).toBe(false);
 
     const freeOnly = filterAndSortLessons(SAMPLE_LESSONS, {
       query: "",
       accessFilter: "free",
       sortBy: "order-asc",
     });
-    expect(freeOnly).toHaveLength(5);
+    expect(freeOnly).toHaveLength(1);
 
     const proSearch = filterAndSortLessons(SAMPLE_LESSONS, {
       query: "Don't Know",

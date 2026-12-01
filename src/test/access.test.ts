@@ -8,10 +8,11 @@ import {
 } from "@/lib/access";
 
 describe("course access rules", () => {
-  it("allows exactly five free videos per course", () => {
-    expect(FREE_LESSON_LIMIT).toBe(5);
-    expect(isLessonLocked(4, { unlocked: false, signedIn: true })).toBe(false);
-    expect(isLessonLocked(5, { unlocked: false, signedIn: true })).toBe(true);
+  it("allows exactly one free preview video per course", () => {
+    expect(FREE_LESSON_LIMIT).toBe(1);
+    expect(isLessonLocked(0, { unlocked: false, signedIn: true })).toBe(false);
+    expect(isLessonLocked(1, { unlocked: false, signedIn: true })).toBe(true);
+    expect(isLessonLocked(4, { unlocked: false, signedIn: true })).toBe(true);
   });
 
   it("unlocks every video once the course is paid for", () => {
@@ -42,9 +43,9 @@ describe("course access rules", () => {
     }
     for (const role of ["student", "parent"] as const) {
       expect(hasFreeCreatorAccess([role])).toBe(false);
-      expect(isLessonLocked(5, { unlocked: false, signedIn: true, roles: [role] })).toBe(true);
+      expect(isLessonLocked(1, { unlocked: false, signedIn: true, roles: [role] })).toBe(true);
       expect(
-        isLessonLocked(5, {
+        isLessonLocked(1, {
           unlocked: false,
           signedIn: true,
           roles: [role],
@@ -59,7 +60,7 @@ describe("course access rules", () => {
       isLessonLocked(12, { unlocked: false, signedIn: true, isFreePreview: true }),
     ).toBe(false);
     expect(
-      isLessonLocked(2, { unlocked: false, signedIn: true, isFreePreview: false }),
+      isLessonLocked(0, { unlocked: false, signedIn: true, isFreePreview: false }),
     ).toBe(true);
   });
 });

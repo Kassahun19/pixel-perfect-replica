@@ -86,7 +86,7 @@ async function loadDashboard(role: AppRole, userId: string): Promise<DashboardDa
     const [profiles, roles, courses, enrollments, progress, payments, announcements, messages, audit, lessons, settings] = await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }).limit(1000),
       supabase.from("user_roles").select("*"),
-      supabase.from("courses").select("*").order("created_at", { ascending: false }),
+      supabase.from("courses").select("*").order("created_at", { ascending: true }).order("id", { ascending: true }),
       supabase.from("enrollments").select("*").order("created_at", { ascending: false }).limit(2000),
       supabase.from("lesson_progress").select("*").limit(5000),
       supabase.from("payments").select("*").order("created_at", { ascending: false }).limit(2000),
@@ -105,7 +105,7 @@ async function loadDashboard(role: AppRole, userId: string): Promise<DashboardDa
   }
 
   if (role === "instructor") {
-    const courses = unwrap(await supabase.from("courses").select("*").eq("instructor_id", userId).order("created_at", { ascending: false }));
+    const courses = unwrap(await supabase.from("courses").select("*").eq("instructor_id", userId).order("created_at", { ascending: true }).order("id", { ascending: true }));
     const courseIds = courses.map((c) => c.id);
     if (!courseIds.length) {
       const announcements = unwrap(await supabase.from("announcements").select("*").eq("published", true).order("publish_at", { ascending: false }).limit(20));
@@ -132,7 +132,7 @@ async function loadDashboard(role: AppRole, userId: string): Promise<DashboardDa
       supabase.from("enrollments").select("*").in("user_id", childIds),
       supabase.from("lesson_progress").select("*").in("user_id", childIds),
       supabase.from("payments").select("*").in("user_id", childIds).order("created_at", { ascending: false }),
-      supabase.from("courses").select("*").eq("status", "published"),
+      supabase.from("courses").select("*").eq("status", "published").order("created_at", { ascending: true }).order("id", { ascending: true }),
       supabase.from("lessons").select("*").order("position"),
     ]);
     return {
@@ -145,7 +145,7 @@ async function loadDashboard(role: AppRole, userId: string): Promise<DashboardDa
     supabase.from("enrollments").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
     supabase.from("lesson_progress").select("*").eq("user_id", userId).order("completed_at", { ascending: false }),
     supabase.from("payments").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
-    supabase.from("courses").select("*").eq("status", "published").order("created_at", { ascending: false }),
+    supabase.from("courses").select("*").eq("status", "published").order("created_at", { ascending: true }).order("id", { ascending: true }),
     supabase.from("lessons").select("*").order("position"),
     supabase.from("announcements").select("*").eq("published", true).order("publish_at", { ascending: false }).limit(20),
   ]);
@@ -668,7 +668,7 @@ function Overview({ role, data, profile, coursesById, lessonsByCourse, selectedC
   return <>
     <PageHeader title={`Welcome back, ${fullName}`} description="Your learning journey is ready when you are." actions={<Button asChild variant="emerald"><Link to="/courses">Explore courses <ArrowRight /></Link></Button>} />
     <div className="grid gap-4 sm:grid-cols-3"><StatCard label="My courses" value={myCourses.length} icon={BookOpen} index={0} /><StatCard label="Lessons completed" value={lessonsCompleted} icon={Check} tone="gold" index={1} /><StatCard label="Learning progress" value={`${totalLessons ? Math.min(100, Math.round((lessonsCompleted / totalLessons) * 100)) : 0}%`} icon={BadgeCheck} hint={`${totalLessons - lessonsCompleted} lessons to go`} tone="deep" index={2} /></div>
-    <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]"><Panel title="Continue learning" actions={<Link to="/courses" className="text-sm font-semibold text-primary">Browse catalog</Link>}>{myCourses.length ? <div className="space-y-3">{myCourses.slice(0, 4).map((course) => <StudentCourseRow key={course.id} course={course} completed={data.progress.filter((p) => p.course_id === course.id).length} total={(lessonsByCourse.get(course.id) ?? []).length} />)}</div> : <EmptyState title="Your first course starts here" text={`Explore the catalog and enroll to save a course to your dashboard. The first ${FREE_LESSON_LIMIT} lessons are free.`} icon={BookOpen} action={<Button asChild variant="emerald"><Link to="/courses">Browse courses</Link></Button>} />}</Panel><Panel title="Academy announcements">{data.announcements.slice(0, 4).map((a) => <AnnouncementLine key={a.id} announcement={a} />)}{!data.announcements.length && <p className="text-sm text-muted-foreground">No current announcements.</p>}</Panel></div>
+    <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]"><Panel title="Continue learning" actions={<Link to="/courses" className="text-sm font-semibold text-primary">Browse catalog</Link>}>{myCourses.length ? <div className="space-y-3">{myCourses.slice(0, 4).map((course) => <StudentCourseRow key={course.id} course={course} completed={data.progress.filter((p) => p.course_id === course.id).length} total={(lessonsByCourse.get(course.id) ?? []).length} />)}</div> : <EmptyState title="Your first course starts here" text={`Explore the catalog and enroll to save a course to your dashboard. ${FREE_LESSON_LIMIT === 1 ? "The first lesson is free as a preview." : `The first ${FREE_LESSON_LIMIT} lessons are free.`}`} icon={BookOpen} action={<Button asChild variant="emerald"><Link to="/courses">Browse courses</Link></Button>} />}</Panel><Panel title="Academy announcements">{data.announcements.slice(0, 4).map((a) => <AnnouncementLine key={a.id} announcement={a} />)}{!data.announcements.length && <p className="text-sm text-muted-foreground">No current announcements.</p>}</Panel></div>
   </>;
 }
 

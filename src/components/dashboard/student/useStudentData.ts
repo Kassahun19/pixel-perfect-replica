@@ -107,7 +107,8 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
           .from("courses")
           .select("*")
           .eq("status", "published")
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
         supabase.from("categories").select("*").order("name"),
         supabase
           .from("enrollments")
@@ -154,7 +155,9 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
           .select("*")
           .in("id", missingEnrolledIds);
         if (!extraCourses.error && extraCourses.data?.length) {
-          courses = [...publishedCourses, ...extraCourses.data];
+          courses = [...publishedCourses, ...extraCourses.data].sort(
+            (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+          );
         }
       }
 
