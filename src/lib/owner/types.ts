@@ -238,6 +238,11 @@ export interface GradeEntry {
   weight: number;
   remarks: string;
   gradedAt: string;
+  aiEvaluated?: boolean;
+  letterGrade?: string;
+  percentage?: number;
+  passStatus?: "passed" | "failed";
+  instructorComments?: string;
 }
 
 export type ResourceType = "video" | "pdf" | "document" | "presentation" | "link";
@@ -428,13 +433,24 @@ export interface EnrollmentMeta {
   notes: string;
 }
 
+export type ExamQuestionType =
+  | "multiple_choice"
+  | "true_false"
+  | "matching"
+  | "short_answer"
+  | "essay"
+  | "practical";
+
 export interface ExamQuestion {
   id: string;
   prompt: string;
-  questionType: "multiple_choice" | "true_false" | "short_answer" | "practical";
+  questionType: ExamQuestionType;
   options: string[];
   correctAnswer: string;
   points: number;
+  markingScheme?: string;
+  difficulty?: "beginner" | "intermediate" | "advanced";
+  gradingCriteria?: string;
 }
 
 export interface ExamAssessment {
@@ -455,6 +471,12 @@ export interface ExamAssessment {
   questions: ExamQuestion[];
   status: "draft" | "scheduled" | "active" | "completed";
   createdAt: string;
+  markingScheme?: string;
+  gradingCriteria?: string;
+  difficulty?: "beginner" | "intermediate" | "advanced";
+  isAiGenerated?: boolean;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
 }
 
 export interface ExamSubmission {
@@ -467,6 +489,12 @@ export interface ExamSubmission {
   gradedAt: string | null;
   feedback: string;
   answers?: Record<string, string>;
+  aiEvaluated?: boolean;
+  questionScores?: Record<string, number>;
+  questionFeedback?: Record<string, string>;
+  percentage?: number;
+  letterGrade?: string;
+  passStatus?: "passed" | "failed";
 }
 
 export interface CertificateTemplate {

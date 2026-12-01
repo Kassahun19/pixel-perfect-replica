@@ -47,6 +47,18 @@ export interface PrintableReportPayload {
   columns: string[];
   rows: Array<Array<string | number>>;
   footerNote?: string;
+  isReportCard?: boolean;
+  institutionSubtitle?: string;
+  academicStanding?: string;
+  executiveSummary?: string;
+  strengths?: string[];
+  areasForImprovement?: string[];
+  instructorComments?: string;
+  deanRemarks?: string;
+  gradingScaleLegend?: Array<{ grade: string; range: string; gpa: string; remark: string }>;
+  issueDate?: string;
+  instructorName?: string;
+  deanName?: string;
 }
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {

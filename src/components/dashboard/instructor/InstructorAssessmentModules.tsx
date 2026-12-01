@@ -4,19 +4,23 @@ import {
   Archive,
   ArrowDownToLine,
   Award,
+  Check,
   CheckCircle2,
   ClipboardList,
   ExternalLink,
   FileCheck2,
   FilePlus2,
   HelpCircle,
+  Loader2,
   Lock,
   Plus,
   Printer,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { displayName, useAuth } from "@/lib/auth";
 import { downloadExcelXls } from "@/lib/export";
 import {
@@ -529,6 +533,7 @@ export function InstructorExamsModule({ data }: { data: InstructorDataHandle }) 
   const { db, workspace, maps, mutateWorkspace, can } = data;
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<ExamAssessment | null>(null);
+  const [generatingAi, setGeneratingAi] = useState(false);
   const [form, setForm] = useState({
     title: "",
     courseId: db.courses[0]?.id ?? "",
@@ -544,6 +549,72 @@ export function InstructorExamsModule({ data }: { data: InstructorDataHandle }) 
     status: "scheduled" as ExamAssessment["status"],
     questions: [] as ExamQuestion[],
   });
+
+  async function generateAiExam() {
+    if (!form.courseId) {
+      toast.error("Select a course first");
+      return;
+    }
+    setGeneratingAi(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Sign in required");
+
+      const res = await fetch("/api/ai/generate-exam", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          courseId: form.courseId,
+          examType: form.examType,
+          difficulty: "intermediate",
+          questionTypes: ["multiple_choice", "true_false", "matching", "short_answer", "practical"],
+          questionCount: 6,
+          title: form.title || undefined,
+        }),
+      });
+
+      const body = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        assessment?: {
+          title?: string;
+          instructions?: string;
+          durationMinutes?: number;
+          maxScore?: number;
+          passingScore?: number;
+          questions?: ExamQuestion[];
+        };
+        error?: string;
+      } | null;
+
+      if (!res.ok || !body?.ok || !body.assessment) {
+        throw new Error(body?.error || "Could not generate AI assessment");
+      }
+
+      const generated = body.assessment;
+      setForm((f) => ({
+        ...f,
+        title: generated.title || f.title || "AI Course Assessment",
+        instructions: generated.instructions || f.instructions,
+        durationMinutes: generated.durationMinutes ? String(generated.durationMinutes) : f.durationMinutes,
+        maxScore: generated.maxScore ? String(generated.maxScore) : f.maxScore,
+        passingScore: generated.passingScore ? String(generated.passingScore) : f.passingScore,
+        questions: (generated.questions ?? []).map((q) => ({
+          ...q,
+          id: q.id || crypto.randomUUID(),
+        })),
+      }));
+
+      toast.success("AI generated course assessment successfully!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not generate AI exam");
+    } finally {
+      setGeneratingAi(false);
+    }
+  }
 
   function openEditor(ex: ExamAssessment | null) {
     setEditing(ex);
@@ -1743,22 +1814,129 @@ export function InstructorGradebookModule({ data }: { data: InstructorDataHandle
     setForm((f) => ({ ...f, assessmentTitle: "", remarks: "" }));
   }
 
+  const [generatingAiReportId, setGeneratingAiReportId] = useState<string | null>(null);
+
+  async function generateAiReportCard(studentId: string) {
+    if (!scale) return;
+    setGeneratingAiReportId(studentId);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Sign in required");
+
+      const stu = maps.profilesById.get(studentId);
+      const card = buildReportCard(studentId, workspace?.grades ?? [], scale, maps.coursesById);
+
+      const res = await fetch("/api/ai/generate-report-card", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          studentId,
+          courseId: courseFilter !== "all" ? courseFilter : undefined,
+        }),
+      });
+
+      const body = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        reportCard?: {
+          executiveSummary?: string;
+          strengths?: string[];
+          areasForImprovement?: string[];
+          instructorComments?: string;
+          deanRemarks?: string;
+          academicStanding?: string;
+        };
+        error?: string;
+      } | null;
+
+      const aiCard = body?.reportCard;
+
+      setPrintable({
+        isReportCard: true,
+        title: `Official Academic Report Card`,
+        subtitle: `${stu ? displayName(stu) : "Student"} (${stu?.email ?? ""})`,
+        institutionSubtitle: "Ezana Academy Department of Academic Evaluation & Records",
+        academicStanding: aiCard?.academicStanding || "Good Standing",
+        executiveSummary: aiCard?.executiveSummary,
+        strengths: aiCard?.strengths,
+        areasForImprovement: aiCard?.areasForImprovement,
+        instructorComments: aiCard?.instructorComments,
+        deanRemarks: aiCard?.deanRemarks,
+        meta: [
+          { label: "Overall Average", value: `${card.overallPercent}%` },
+          { label: "Cumulative GPA", value: String(card.overallGpa.toFixed(2)) },
+          { label: "Standing", value: aiCard?.academicStanding || "Good Standing" },
+          { label: "Grading Scale", value: scale.name },
+        ],
+        gradingScaleLegend: scale.bands.map((b) => ({
+          grade: b.letter,
+          range: `${b.minPercent}% - ${b.maxPercent}%`,
+          gpa: b.gpa.toFixed(1),
+          remark: b.remark,
+        })),
+        columns: ["Course", "Assessments", "Weighted %", "Letter Grade", "GPA", "Remark"],
+        rows: card.lines.map((l) => [
+          l.courseTitle,
+          l.entries.length,
+          `${l.weightedPercent}%`,
+          l.letter,
+          l.gpa.toFixed(2),
+          l.remark,
+        ]),
+        instructorName: user?.email ? user.email.split("@")[0] : "Course Instructor",
+        deanName: "Office of the Academic Registrar",
+        issueDate: new Date().toISOString(),
+        footerNote:
+          "Official Document Issued by Ezana Academy. Any unauthorized alteration renders this report invalid.",
+      });
+
+      toast.success("AI Academic Insights & Official Report Card ready!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate report card.");
+    } finally {
+      setGeneratingAiReportId(null);
+    }
+  }
+
   function printStudentReportCard(studentId: string) {
     if (!scale) return;
     const stu = maps.profilesById.get(studentId);
     const card = buildReportCard(studentId, workspace?.grades ?? [], scale, maps.coursesById);
     setPrintable({
-      title: `Academic Report Card — ${stu ? displayName(stu) : "Student"}`,
-      subtitle: `Assigned Courses Performance Summary · GPA ${card.overallGpa} (${card.overallPercent}%)`,
-      columns: ["Course", "Assessments", "Weighted %", "Letter", "GPA", "Remark"],
+      isReportCard: true,
+      title: `Official Academic Report Card`,
+      subtitle: `${stu ? displayName(stu) : "Student"} (${stu?.email ?? ""})`,
+      institutionSubtitle: "Ezana Academy Department of Academic Evaluation & Records",
+      academicStanding: card.overallPercent >= 85 ? "Distinction" : "Good Standing",
+      meta: [
+        { label: "Overall Average", value: `${card.overallPercent}%` },
+        { label: "Cumulative GPA", value: String(card.overallGpa.toFixed(2)) },
+        { label: "Standing", value: card.overallPercent >= 85 ? "Distinction" : "Good Standing" },
+        { label: "Grading Scale", value: scale.name },
+      ],
+      gradingScaleLegend: scale.bands.map((b) => ({
+        grade: b.letter,
+        range: `${b.minPercent}% - ${b.maxPercent}%`,
+        gpa: b.gpa.toFixed(1),
+        remark: b.remark,
+      })),
+      columns: ["Course", "Assessments", "Weighted %", "Letter Grade", "GPA", "Remark"],
       rows: card.lines.map((l) => [
         l.courseTitle,
         l.entries.length,
         `${l.weightedPercent}%`,
         l.letter,
-        l.gpa,
+        l.gpa.toFixed(2),
         l.remark,
       ]),
+      instructorName: user?.email ? user.email.split("@")[0] : "Course Instructor",
+      deanName: "Office of the Academic Registrar",
+      issueDate: new Date().toISOString(),
+      footerNote:
+        "Official Document Issued by Ezana Academy. Any unauthorized alteration renders this report invalid.",
     });
   }
 
@@ -1871,14 +2049,30 @@ export function InstructorGradebookModule({ data }: { data: InstructorDataHandle
                       <Badge variant="outline">{out?.letter ?? "—"}</Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="inline-flex gap-1">
+                      <div className="inline-flex gap-1.5 items-center">
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
+                          className="h-8 text-xs border-emerald-600 text-emerald-800 hover:bg-emerald-50"
+                          disabled={generatingAiReportId === g.studentId}
+                          onClick={() => void generateAiReportCard(g.studentId)}
+                        >
+                          {generatingAiReportId === g.studentId ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5 text-emerald-600 mr-1" />
+                          )}
+                          AI Report
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 text-xs"
                           onClick={() => printStudentReportCard(g.studentId)}
                         >
-                          <Printer className="h-3.5 w-3.5" />
+                          <Printer className="h-3.5 w-3.5 mr-1" />
                           Report Card
                         </Button>
                         {can("grades", "delete") && (

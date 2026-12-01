@@ -135,7 +135,7 @@ const SEED_SETTINGS = [
     description:
       "Ezana Academy is an Ethiopian online academy offering practical, high-quality courses in technology, data, design, mathematics, business and languages, taught by experienced instructors.",
     email: "hello@ezanaacademy.et",
-    phone: "+251 911 000 218",
+    phone: "+251915508167",
     address: "Bole Road, Addis Ababa, Ethiopia",
     website: "https://ezanaacademy.et",
     facebook: null,
@@ -143,7 +143,7 @@ const SEED_SETTINGS = [
     youtube: null,
     linkedin: null,
     payment_instructions:
-      "Send ETB 218 via Telebirr to 0911 000 218 or to CBE account 1000 2180 0000 (Ezana Academy). Then enter your transaction reference below.",
+      "Send ETB 218 via Telebirr to 0915508167 or to CBE account 1000 2180 0000 (Ezana Academy). Then enter your transaction reference below.",
     updated_at: "2026-11-19T18:18:52Z",
   },
 ];

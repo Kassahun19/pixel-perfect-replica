@@ -3,17 +3,21 @@ import { toast } from "sonner";
 import {
   ArrowDownToLine,
   Award,
+  Check,
   CheckCircle2,
   ClipboardList,
   FileCheck2,
   FileSpreadsheet,
+  Loader2,
   Pencil,
   Plus,
   Printer,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { displayName } from "@/lib/auth";
 import { downloadExcelXls } from "@/lib/export";
 import { buildReportCard, computeExamStats } from "@/lib/owner/logic";
@@ -21,6 +25,7 @@ import type {
   CertificateTemplate,
   ExamAssessment,
   ExamQuestion,
+  ExamQuestionType,
   ExamSubmission,
   IssuedCertificate,
 } from "@/lib/owner/types";
@@ -80,6 +85,141 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
     feedback: "",
     syncToGradebook: true,
   });
+
+  const [aiExamOpen, setAiExamOpen] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [evaluatingStudentId, setEvaluatingStudentId] = useState<string | null>(null);
+  const [aiExamConfig, setAiExamConfig] = useState<{
+    courseId: string;
+    examType: ExamAssessment["examType"];
+    difficulty: "beginner" | "intermediate" | "advanced";
+    questionTypes: ExamQuestionType[];
+    questionCount: number;
+    focusTopic: string;
+    title: string;
+  }>({
+    courseId: db.courses[0]?.id ?? "",
+    examType: "midterm",
+    difficulty: "intermediate",
+    questionTypes: ["multiple_choice", "true_false", "short_answer", "practical"],
+    questionCount: 6,
+    focusTopic: "",
+    title: "",
+  });
+
+  async function generateAiAssessment() {
+    if (!aiExamConfig.courseId) {
+      toast.error("Please select a course for the assessment.");
+      return;
+    }
+    setAiGenerating(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Sign in required");
+
+      const res = await fetch("/api/ai/generate-exam", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          courseId: aiExamConfig.courseId,
+          examType: aiExamConfig.examType,
+          difficulty: aiExamConfig.difficulty,
+          questionTypes: aiExamConfig.questionTypes,
+          questionCount: aiExamConfig.questionCount,
+          focusTopic: aiExamConfig.focusTopic.trim() || undefined,
+          title: aiExamConfig.title.trim() || undefined,
+          saveToWorkspace: false,
+        }),
+      });
+
+      const body = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        assessment?: ExamAssessment;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !body?.ok || !body.assessment) {
+        throw new Error(body?.error || "Could not generate AI assessment");
+      }
+
+      setExamDialog(body.assessment);
+      setAiExamOpen(false);
+      toast.success(
+        `AI generated ${body.assessment.questions.length} questions grounded in course materials & videos!`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate AI examination.");
+    } finally {
+      setAiGenerating(false);
+    }
+  }
+
+  async function approveAndPublishExam(ex: ExamAssessment) {
+    const updated: ExamAssessment = {
+      ...ex,
+      status: "scheduled",
+      approvedBy: data.workspace?.systemSettings.emailSenderName || "Academic Officer",
+      approvedAt: new Date().toISOString(),
+    };
+    await mutateWorkspace(
+      { type: "upsert_exam", payload: updated },
+      `Assessment "${ex.title}" approved and scheduled!`,
+    );
+  }
+
+  async function evaluateSubmissionWithAi(sub: ExamSubmission) {
+    if (!submissionsExam) return;
+    setEvaluatingStudentId(sub.studentId);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Sign in required");
+
+      const res = await fetch("/api/ai/evaluate-submission", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          examId: submissionsExam.id,
+          studentId: sub.studentId,
+          answers: sub.answers ?? {},
+          submissionId: sub.id,
+          syncToGradebook: true,
+        }),
+      });
+
+      const body = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        evaluation?: {
+          score: number;
+          maxScore: number;
+          percentage: number;
+          letterGrade: string;
+          passStatus: string;
+          overallFeedback: string;
+        };
+        error?: string;
+      } | null;
+
+      if (!res.ok || !body?.ok || !body.evaluation) {
+        throw new Error(body?.error || "AI evaluation failed");
+      }
+
+      toast.success(
+        `AI Evaluated: Score ${body.evaluation.score}/${body.evaluation.maxScore} (${body.evaluation.letterGrade}). Synced to Gradebook!`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to run AI evaluation.");
+    } finally {
+      setEvaluatingStudentId(null);
+    }
+  }
 
   const canCreate = can("exams", "create");
   const canEdit = can("exams", "edit");
@@ -230,6 +370,22 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
             {canCreate && (
               <Button
                 size="sm"
+                variant="outline"
+                className="border-emerald-600 text-emerald-800 hover:bg-emerald-50"
+                onClick={() => {
+                  setAiExamConfig((c) => ({
+                    ...c,
+                    courseId: db.courses[0]?.id ?? "",
+                  }));
+                  setAiExamOpen(true);
+                }}
+              >
+                <Sparkles className="h-4 w-4 mr-1.5 text-emerald-600" /> AI Generate Exam
+              </Button>
+            )}
+            {canCreate && (
+              <Button
+                size="sm"
                 variant="emerald"
                 onClick={() =>
                   setExamDialog({
@@ -338,10 +494,23 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
                 return (
                   <TableRow key={ex.id}>
                     <TableCell>
-                      <p className="font-semibold">{ex.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {maps.coursesById.get(ex.courseId)?.title ?? "Course"} ·{" "}
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-semibold">{ex.title}</p>
+                        {ex.isAiGenerated && (
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
+                            AI
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground flex items-center gap-1">
+                        <span>{maps.coursesById.get(ex.courseId)?.title ?? "Course"}</span>
+                        <span>·</span>
                         <span className="capitalize">{ex.examType}</span>
+                        {ex.difficulty && (
+                          <span className="text-[11px] font-medium text-slate-500 capitalize">
+                            ({ex.difficulty})
+                          </span>
+                        )}
                       </p>
                     </TableCell>
                     <TableCell className="text-xs tabular-nums">
@@ -382,6 +551,16 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1.5">
+                        {canEdit && ex.status === "draft" && (
+                          <Button
+                            size="sm"
+                            variant="emerald"
+                            onClick={() => void approveAndPublishExam(ex)}
+                            title="Approve and schedule this assessment"
+                          >
+                            <Check className="h-3.5 w-3.5 mr-1" /> Approve
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"
@@ -860,21 +1039,37 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
                               {sub.feedback || "—"}
                             </TableCell>
                             <TableCell className="text-right">
-                              {canDelete && (
+                              <div className="flex justify-end gap-1.5 items-center">
                                 <Button
                                   size="sm"
-                                  variant="ghost"
-                                  className="text-destructive"
-                                  onClick={() =>
-                                    void mutateWorkspace(
-                                      { type: "delete_exam_submission", id: sub.id },
-                                      "Submission removed",
-                                    )
-                                  }
+                                  variant="outline"
+                                  className="h-8 text-xs text-emerald-800 border-emerald-600 hover:bg-emerald-50"
+                                  disabled={evaluatingStudentId === sub.studentId}
+                                  onClick={() => void evaluateSubmissionWithAi(sub)}
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  {evaluatingStudentId === sub.studentId ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                                  ) : (
+                                    <Sparkles className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                                  )}
+                                  AI Evaluate
                                 </Button>
-                              )}
+                                {canDelete && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="text-destructive"
+                                    onClick={() =>
+                                      void mutateWorkspace(
+                                        { type: "delete_exam_submission", id: sub.id },
+                                        "Submission removed",
+                                      )
+                                    }
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -918,6 +1113,157 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* AI Examination Generator Dialog */}
+      <Dialog open={aiExamOpen} onOpenChange={setAiExamOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-emerald-600" />
+              AI Examination & Assessment Generator
+            </DialogTitle>
+            <DialogDescription>
+              Automatically analyze the selected course's curriculum, uploaded videos, PDFs, and learning materials to generate grounded questions with rubrics and answer keys.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="space-y-1 text-sm font-medium">
+              <label>Select Target Course</label>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={aiExamConfig.courseId}
+                onChange={(e) => setAiExamConfig((c) => ({ ...c, courseId: e.target.value }))}
+              >
+                {db.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1 text-sm font-medium">
+                <label>Assessment Type</label>
+                <select
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={aiExamConfig.examType}
+                  onChange={(e) =>
+                    setAiExamConfig((c) => ({
+                      ...c,
+                      examType: e.target.value as ExamAssessment["examType"],
+                    }))
+                  }
+                >
+                  <option value="quiz">Quiz (Short Check)</option>
+                  <option value="midterm">Midterm Examination</option>
+                  <option value="final">Final Comprehensive Exam</option>
+                  <option value="practical">Practical Assessment</option>
+                  <option value="assignment">Graded Assignment</option>
+                </select>
+              </div>
+
+              <div className="space-y-1 text-sm font-medium">
+                <label>Difficulty Level</label>
+                <select
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={aiExamConfig.difficulty}
+                  onChange={(e) =>
+                    setAiExamConfig((c) => ({
+                      ...c,
+                      difficulty: e.target.value as "beginner" | "intermediate" | "advanced",
+                    }))
+                  }
+                >
+                  <option value="beginner">Beginner (Foundations)</option>
+                  <option value="intermediate">Intermediate (Standard)</option>
+                  <option value="advanced">Advanced (Mastery & Analysis)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1 text-sm font-medium">
+              <label>Number of Questions ({aiExamConfig.questionCount})</label>
+              <input
+                type="range"
+                min={3}
+                max={15}
+                value={aiExamConfig.questionCount}
+                onChange={(e) =>
+                  setAiExamConfig((c) => ({ ...c, questionCount: Number(e.target.value) }))
+                }
+                className="w-full accent-emerald-600"
+              />
+            </div>
+
+            <div className="space-y-1.5 text-xs font-medium">
+              <label>Question Formats to Include</label>
+              <div className="grid grid-cols-2 gap-2 text-slate-700">
+                {[
+                  { id: "multiple_choice", label: "Multiple Choice" },
+                  { id: "true_false", label: "True / False" },
+                  { id: "matching", label: "Matching Concepts" },
+                  { id: "short_answer", label: "Short Answer" },
+                  { id: "essay", label: "Essay / Reflection" },
+                  { id: "practical", label: "Practical Challenge" },
+                ].map((item) => (
+                  <label key={item.id} className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={aiExamConfig.questionTypes.includes(item.id as ExamQuestionType)}
+                      onChange={(e) => {
+                        const types = e.target.checked
+                          ? [...aiExamConfig.questionTypes, item.id as ExamQuestionType]
+                          : aiExamConfig.questionTypes.filter((t) => t !== item.id);
+                        setAiExamConfig((c) => ({ ...c, questionTypes: types.length ? types : ["multiple_choice"] }));
+                      }}
+                      className="rounded text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1 text-sm font-medium">
+              <label>Specific Topic or Lesson Focus (Optional)</label>
+              <Input
+                placeholder="e.g., Module 2: Advanced Data Structures"
+                value={aiExamConfig.focusTopic}
+                onChange={(e) => setAiExamConfig((c) => ({ ...c, focusTopic: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={aiGenerating}
+              onClick={() => setAiExamOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="emerald"
+              disabled={aiGenerating}
+              onClick={() => void generateAiAssessment()}
+            >
+              {aiGenerating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Analyzing Materials & Generating…
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-2 h-4 w-4" /> Generate Examination
+                </>
+              )}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

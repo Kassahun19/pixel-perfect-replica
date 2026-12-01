@@ -321,7 +321,7 @@ describe("Server Store Mutations & Permission Mapping", () => {
           enabled: true,
           mode: "live",
           endpointOrHost: "https://developerportal.ethiotelebirr.com",
-          accountOrSender: "0911 000 218",
+          accountOrSender: "0915508167",
           statusText: "Active",
           newSecret: "tb_live_secret_4321",
         },

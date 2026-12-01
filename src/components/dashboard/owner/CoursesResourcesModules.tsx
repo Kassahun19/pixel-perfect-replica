@@ -1323,6 +1323,7 @@ export function GradesReportCardsModule({ data }: { data: OwnerDataHandle }) {
   const [scaleDialog, setScaleDialog] = useState<GradingScale | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [courseFilter, setCourseFilter] = useState("all");
+  const [generatingAiReport, setGeneratingAiReport] = useState(false);
 
   const students = useMemo(
     () => db.profiles.filter((p) => (maps.rolesByUser.get(p.id) ?? []).includes("student")),
@@ -1344,11 +1345,104 @@ export function GradesReportCardsModule({ data }: { data: OwnerDataHandle }) {
     if (!activeStudentId || !defaultScale) return null;
     return buildReportCard(
       activeStudentId,
-      workspace?.grades ?? [],
+      grades,
       defaultScale,
       maps.coursesById,
     );
-  }, [activeStudentId, defaultScale, workspace?.grades, maps.coursesById]);
+  }, [activeStudentId, defaultScale, grades, maps.coursesById]);
+
+  async function generateAiReportCard() {
+    if (!activeStudentId || !reportCard) {
+      toast.error("Select a student first.");
+      return;
+    }
+    setGeneratingAiReport(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Sign in required");
+
+      const student = maps.profilesById.get(activeStudentId);
+      const res = await fetch("/api/ai/generate-report-card", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          studentId: activeStudentId,
+          courseId: courseFilter !== "all" ? courseFilter : undefined,
+        }),
+      });
+
+      const body = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        reportCard?: {
+          executiveSummary?: string;
+          strengths?: string[];
+          areasForImprovement?: string[];
+          instructorComments?: string;
+          deanRemarks?: string;
+          academicStanding?: string;
+        };
+        error?: string;
+      } | null;
+
+      if (!res.ok || !body?.ok || !body.reportCard) {
+        throw new Error(body?.error || "AI report card evaluation failed");
+      }
+
+      const aiCard = body.reportCard;
+      const targetCourse = courseFilter !== "all" ? maps.coursesById.get(courseFilter) : null;
+
+      setPrintable({
+        isReportCard: true,
+        title: targetCourse
+          ? `${targetCourse.title} — Official Academic Report Card`
+          : `Official Academic Report Card`,
+        subtitle: `${student ? displayName(student) : "Student"} (${student?.email ?? ""})`,
+        institutionSubtitle: "Ezana Academy Department of Academic Evaluation & Records",
+        academicStanding: aiCard.academicStanding || "Good Standing",
+        executiveSummary: aiCard.executiveSummary,
+        strengths: aiCard.strengths,
+        areasForImprovement: aiCard.areasForImprovement,
+        instructorComments: aiCard.instructorComments,
+        deanRemarks: aiCard.deanRemarks,
+        meta: [
+          { label: "Overall Average", value: `${reportCard.overallPercent}%` },
+          { label: "Cumulative GPA", value: String(reportCard.overallGpa.toFixed(2)) },
+          { label: "Standing", value: aiCard.academicStanding || "Good Standing" },
+          { label: "Grading Scale", value: defaultScale?.name ?? "Standard" },
+        ],
+        gradingScaleLegend: (defaultScale?.bands ?? []).map((b) => ({
+          grade: b.letter,
+          range: `${b.minPercent}% - ${b.maxPercent}%`,
+          gpa: b.gpa.toFixed(1),
+          remark: b.remark,
+        })),
+        columns: ["Course", "Assessments", "Weighted %", "Letter Grade", "GPA", "Remark"],
+        rows: reportCard.lines.map((l) => [
+          l.courseTitle,
+          l.entries.length,
+          `${l.weightedPercent}%`,
+          l.letter,
+          l.gpa.toFixed(2),
+          l.remark,
+        ]),
+        instructorName: "Faculty Instructor of Record",
+        deanName: "Office of the Academic Registrar",
+        issueDate: new Date().toISOString(),
+        footerNote:
+          "Official Document Issued by Ezana Academy. Any unauthorized alteration renders this report invalid.",
+      });
+
+      toast.success("AI Academic Insights & Official Report Card ready!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate AI report card.");
+    } finally {
+      setGeneratingAiReport(false);
+    }
+  }
 
   function printStudentReportCard() {
     if (!activeStudentId || !reportCard) {
@@ -1356,14 +1450,28 @@ export function GradesReportCardsModule({ data }: { data: OwnerDataHandle }) {
       return;
     }
     const student = maps.profilesById.get(activeStudentId);
+    const targetCourse = courseFilter !== "all" ? maps.coursesById.get(courseFilter) : null;
+
     setPrintable({
-      title: `Official Academic Report Card`,
+      isReportCard: true,
+      title: targetCourse
+        ? `${targetCourse.title} — Official Academic Report Card`
+        : `Official Academic Report Card`,
       subtitle: `${student ? displayName(student) : "Student"} (${student?.email ?? ""})`,
+      institutionSubtitle: "Ezana Academy Department of Academic Evaluation & Records",
+      academicStanding: reportCard.overallPercent >= 85 ? "Distinction" : "Good Standing",
       meta: [
         { label: "Overall Average", value: `${reportCard.overallPercent}%` },
         { label: "Cumulative GPA", value: String(reportCard.overallGpa.toFixed(2)) },
         { label: "Grading Scale", value: defaultScale?.name ?? "Standard" },
+        { label: "Status", value: reportCard.overallPercent >= 60 ? "Passed" : "Academic Review" },
       ],
+      gradingScaleLegend: (defaultScale?.bands ?? []).map((b) => ({
+        grade: b.letter,
+        range: `${b.minPercent}% - ${b.maxPercent}%`,
+        gpa: b.gpa.toFixed(1),
+        remark: b.remark,
+      })),
       columns: ["Course", "Assessments", "Weighted %", "Letter Grade", "GPA", "Remark"],
       rows: reportCard.lines.map((l) => [
         l.courseTitle,
@@ -1373,7 +1481,11 @@ export function GradesReportCardsModule({ data }: { data: OwnerDataHandle }) {
         l.gpa.toFixed(2),
         l.remark,
       ]),
-      footerNote: "Verified by Ezana Academy Academic Records.",
+      instructorName: "Faculty Instructor of Record",
+      deanName: "Office of the Academic Registrar",
+      issueDate: new Date().toISOString(),
+      footerNote:
+        "Official Document Issued by Ezana Academy. Any unauthorized alteration renders this report invalid.",
     });
   }
 
@@ -1432,6 +1544,20 @@ export function GradesReportCardsModule({ data }: { data: OwnerDataHandle }) {
                 </option>
               ))}
             </select>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-emerald-600 text-emerald-800 hover:bg-emerald-50"
+              disabled={generatingAiReport}
+              onClick={() => void generateAiReportCard()}
+            >
+              {generatingAiReport ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+              ) : (
+                <Sparkles className="h-4 w-4 mr-1.5 text-emerald-600" />
+              )}
+              AI Academic Insights
+            </Button>
             <Button size="sm" variant="emerald" onClick={printStudentReportCard}>
               <Printer className="h-4 w-4" /> Print / PDF Report Card
             </Button>

@@ -187,7 +187,7 @@ function createInitialWorkspaceState(): OwnerWorkspaceState {
       enabled: true,
       mode: "live",
       endpointOrHost: "https://developerportal.ethiotelebirr.com",
-      accountOrSender: "0911 000 218",
+      accountOrSender: "0915508167",
       envVarName: "TELEBIRR_API_KEY",
       hasSecret: Boolean(process.env["TELEBIRR_API_KEY"]),
       secretMask: process.env["TELEBIRR_API_KEY"]
