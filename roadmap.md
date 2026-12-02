@@ -2,6 +2,8 @@
 
 - [ ] Homepage: replace placeholder totals with database learner/course counts and genuine rating data
 - [ ] Dashboard lists: consistent row limits, filtering, and pagination across roles
+- [ ] Add genuine learner ratings in Supabase and calculate the homepage average
+- [ ] Rotate this project's LOVABLE_API_KEY
 
 - [x] Database: roles, profiles, courses, lessons, payments, enrollments, parents, messages, announcements, audit logs
 - [x] Design system + public pages (Home, About, Courses, Course detail, Contact, Login, Get started)

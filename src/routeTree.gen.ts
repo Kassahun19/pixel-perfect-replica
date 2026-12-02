@@ -23,6 +23,9 @@ import { Route as CoursesIndexRouteImport } from './routes/courses.index'
 import { Route as CoursesSlugRouteImport } from './routes/courses.$slug'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardPaymentsRouteImport } from './routes/_authenticated/dashboard.payments'
+import { Route as ApiAiEvaluateSubmissionRouteImport } from './routes/api/ai/evaluate-submission'
+import { Route as ApiAiGenerateExamRouteImport } from './routes/api/ai/generate-exam'
+import { Route as ApiAiGenerateReportCardRouteImport } from './routes/api/ai/generate-report-card'
 import { Route as ApiCourseCoversSplatRouteImport } from './routes/api/course-covers/$'
 import { Route as ApiCourseVideosMetadataRouteImport } from './routes/api/course-videos/metadata'
 import { Route as ApiCourseVideosPlayRouteImport } from './routes/api/course-videos/play'
@@ -109,6 +112,21 @@ const AuthenticatedDashboardPaymentsRoute =
     path: '/payments',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
+const ApiAiEvaluateSubmissionRoute = ApiAiEvaluateSubmissionRouteImport.update({
+  id: '/api/ai/evaluate-submission',
+  path: '/api/ai/evaluate-submission',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiGenerateExamRoute = ApiAiGenerateExamRouteImport.update({
+  id: '/api/ai/generate-exam',
+  path: '/api/ai/generate-exam',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiGenerateReportCardRoute = ApiAiGenerateReportCardRouteImport.update({
+  id: '/api/ai/generate-report-card',
+  path: '/api/ai/generate-report-card',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCourseCoversSplatRoute = ApiCourseCoversSplatRouteImport.update({
   id: '/api/course-covers/$',
   path: '/api/course-covers/$',
@@ -190,6 +208,9 @@ export interface FileRoutesByFullPath {
   '/courses/$slug': typeof CoursesSlugRoute
   '/courses/': typeof CoursesIndexRoute
   '/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
+  '/api/ai/evaluate-submission': typeof ApiAiEvaluateSubmissionRoute
+  '/api/ai/generate-exam': typeof ApiAiGenerateExamRoute
+  '/api/ai/generate-report-card': typeof ApiAiGenerateReportCardRoute
   '/api/course-covers/$': typeof ApiCourseCoversSplatRoute
   '/api/course-videos/metadata': typeof ApiCourseVideosMetadataRoute
   '/api/course-videos/play': typeof ApiCourseVideosPlayRoute
@@ -217,6 +238,9 @@ export interface FileRoutesByTo {
   '/courses/$slug': typeof CoursesSlugRoute
   '/courses': typeof CoursesIndexRoute
   '/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
+  '/api/ai/evaluate-submission': typeof ApiAiEvaluateSubmissionRoute
+  '/api/ai/generate-exam': typeof ApiAiGenerateExamRoute
+  '/api/ai/generate-report-card': typeof ApiAiGenerateReportCardRoute
   '/api/course-covers/$': typeof ApiCourseCoversSplatRoute
   '/api/course-videos/metadata': typeof ApiCourseVideosMetadataRoute
   '/api/course-videos/play': typeof ApiCourseVideosPlayRoute
@@ -247,6 +271,9 @@ export interface FileRoutesById {
   '/courses/$slug': typeof CoursesSlugRoute
   '/courses/': typeof CoursesIndexRoute
   '/_authenticated/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
+  '/api/ai/evaluate-submission': typeof ApiAiEvaluateSubmissionRoute
+  '/api/ai/generate-exam': typeof ApiAiGenerateExamRoute
+  '/api/ai/generate-report-card': typeof ApiAiGenerateReportCardRoute
   '/api/course-covers/$': typeof ApiCourseCoversSplatRoute
   '/api/course-videos/metadata': typeof ApiCourseVideosMetadataRoute
   '/api/course-videos/play': typeof ApiCourseVideosPlayRoute
@@ -277,6 +304,9 @@ export interface FileRouteTypes {
     | '/courses/$slug'
     | '/courses/'
     | '/dashboard/payments'
+    | '/api/ai/evaluate-submission'
+    | '/api/ai/generate-exam'
+    | '/api/ai/generate-report-card'
     | '/api/course-covers/$'
     | '/api/course-videos/metadata'
     | '/api/course-videos/play'
@@ -304,6 +334,9 @@ export interface FileRouteTypes {
     | '/courses/$slug'
     | '/courses'
     | '/dashboard/payments'
+    | '/api/ai/evaluate-submission'
+    | '/api/ai/generate-exam'
+    | '/api/ai/generate-report-card'
     | '/api/course-covers/$'
     | '/api/course-videos/metadata'
     | '/api/course-videos/play'
@@ -333,6 +366,9 @@ export interface FileRouteTypes {
     | '/courses/$slug'
     | '/courses/'
     | '/_authenticated/dashboard/payments'
+    | '/api/ai/evaluate-submission'
+    | '/api/ai/generate-exam'
+    | '/api/ai/generate-report-card'
     | '/api/course-covers/$'
     | '/api/course-videos/metadata'
     | '/api/course-videos/play'
@@ -361,6 +397,9 @@ export interface RootRouteChildren {
   ApiGenerateCourseThumbnailRoute: typeof ApiGenerateCourseThumbnailRoute
   CoursesSlugRoute: typeof CoursesSlugRoute
   CoursesIndexRoute: typeof CoursesIndexRoute
+  ApiAiEvaluateSubmissionRoute: typeof ApiAiEvaluateSubmissionRoute
+  ApiAiGenerateExamRoute: typeof ApiAiGenerateExamRoute
+  ApiAiGenerateReportCardRoute: typeof ApiAiGenerateReportCardRoute
   ApiCourseCoversSplatRoute: typeof ApiCourseCoversSplatRoute
   ApiCourseVideosMetadataRoute: typeof ApiCourseVideosMetadataRoute
   ApiCourseVideosPlayRoute: typeof ApiCourseVideosPlayRoute
@@ -474,6 +513,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/payments'
       preLoaderRoute: typeof AuthenticatedDashboardPaymentsRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/api/ai/evaluate-submission': {
+      id: '/api/ai/evaluate-submission'
+      path: '/api/ai/evaluate-submission'
+      fullPath: '/api/ai/evaluate-submission'
+      preLoaderRoute: typeof ApiAiEvaluateSubmissionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/generate-exam': {
+      id: '/api/ai/generate-exam'
+      path: '/api/ai/generate-exam'
+      fullPath: '/api/ai/generate-exam'
+      preLoaderRoute: typeof ApiAiGenerateExamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/generate-report-card': {
+      id: '/api/ai/generate-report-card'
+      path: '/api/ai/generate-report-card'
+      fullPath: '/api/ai/generate-report-card'
+      preLoaderRoute: typeof ApiAiGenerateReportCardRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/course-covers/$': {
       id: '/api/course-covers/$'
@@ -610,6 +670,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGenerateCourseThumbnailRoute: ApiGenerateCourseThumbnailRoute,
   CoursesSlugRoute: CoursesSlugRoute,
   CoursesIndexRoute: CoursesIndexRoute,
+  ApiAiEvaluateSubmissionRoute: ApiAiEvaluateSubmissionRoute,
+  ApiAiGenerateExamRoute: ApiAiGenerateExamRoute,
+  ApiAiGenerateReportCardRoute: ApiAiGenerateReportCardRoute,
   ApiCourseCoversSplatRoute: ApiCourseCoversSplatRoute,
   ApiCourseVideosMetadataRoute: ApiCourseVideosMetadataRoute,
   ApiCourseVideosPlayRoute: ApiCourseVideosPlayRoute,
