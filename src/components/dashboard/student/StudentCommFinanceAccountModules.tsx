@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -230,7 +231,7 @@ export function StudentMessagesModule({ data }: { data: StudentDataHandle }) {
               icon={Mail}
             />
           ) : (
-            <div className="space-y-2.5">
+            <ReviewList className="space-y-2.5">
               {messages.map((m) => {
                 const otherId = box === "inbox" ? m.senderId : m.recipientId;
                 const other = maps.profilesById.get(otherId);
@@ -273,7 +274,7 @@ export function StudentMessagesModule({ data }: { data: StudentDataHandle }) {
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           )}
         </Panel>
       </div>
@@ -336,14 +337,14 @@ export function StudentParentCommModule({ data }: { data: StudentDataHandle }) {
             />
           ) : (
             <div className="space-y-4">
-              <div className="space-y-2">
+              <ReviewList className="space-y-2">
                 {parents.map((p) => (
                   <div key={p.id} className="rounded-xl border border-border bg-secondary/35 p-3">
                     <p className="text-sm font-semibold">{displayName(p)}</p>
                     <p className="text-xs text-muted-foreground">{p.email}</p>
                   </div>
                 ))}
-              </div>
+              </ReviewList>
               {can("communication", "create") && (
                 <form onSubmit={(e) => void sendToParent(e)} className="space-y-3 border-t border-border pt-3">
                   <div>
@@ -573,7 +574,7 @@ export function StudentDiscussionForumsModule({ data }: { data: StudentDataHandl
               icon={MessageSquare}
             />
           ) : (
-            <div className="space-y-4">
+            <ReviewList className="space-y-4">
               {threads.map((t) => {
                 const author = maps.profilesById.get(t.authorId);
                 const posts = (workspace?.discussionPosts ?? []).filter(
@@ -644,7 +645,7 @@ export function StudentDiscussionForumsModule({ data }: { data: StudentDataHandl
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           )}
         </Panel>
       </div>
@@ -660,6 +661,7 @@ export function StudentAnnouncementsModule({ data }: { data: StudentDataHandle }
   const { db, workspace, maps } = data;
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -673,7 +675,7 @@ export function StudentAnnouncementsModule({ data }: { data: StudentDataHandle }
     });
   }, [db.announcements, maps.enrolledCourseIdSet, search, workspace?.announcementMeta]);
 
-  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, 8);
+  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, pageSize);
 
   return (
     <div className="space-y-6">
@@ -726,7 +728,7 @@ export function StudentAnnouncementsModule({ data }: { data: StudentDataHandle }
             })}
           </div>
         )}
-        <Pager page={safePage} pageCount={pageCount} onPage={setPage} />
+        <Pager page={safePage} pageCount={pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={filtered.length} />
       </Panel>
     </div>
   );
@@ -798,7 +800,7 @@ export function StudentNotificationsModule({
             icon={Bell}
           />
         ) : (
-          <div className="space-y-2.5">
+          <ReviewList className="space-y-2.5">
             {list.map((n) => {
               const isRead = user ? n.readBy.includes(user.id) : true;
               return (
@@ -840,7 +842,7 @@ export function StudentNotificationsModule({
                 </div>
               );
             })}
-          </div>
+          </ReviewList>
         )}
       </Panel>
     </div>
@@ -1243,6 +1245,7 @@ export function StudentPaymentHistoryModule({ data }: { data: StudentDataHandle 
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [receiptDialog, setReceiptDialog] = useState<{
     reference: string;
     url: string;
@@ -1260,7 +1263,7 @@ export function StudentPaymentHistoryModule({ data }: { data: StudentDataHandle 
     });
   }, [db.payments, maps.coursesById, search, statusFilter]);
 
-  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, 8);
+  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, pageSize);
 
   async function inspectReceipt(ref: string, path: string | null) {
     if (!path) {
@@ -1323,7 +1326,7 @@ export function StudentPaymentHistoryModule({ data }: { data: StudentDataHandle 
             icon={Receipt}
           />
         ) : (
-          <Table>
+          <Table review={false}>
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
@@ -1377,7 +1380,7 @@ export function StudentPaymentHistoryModule({ data }: { data: StudentDataHandle 
             </TableBody>
           </Table>
         )}
-        <Pager page={safePage} pageCount={pageCount} onPage={setPage} />
+        <Pager page={safePage} pageCount={pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={filtered.length} />
       </Panel>
 
       <Dialog open={!!receiptDialog} onOpenChange={(open) => !open && setReceiptDialog(null)}>
@@ -1527,7 +1530,7 @@ export function StudentInvoicesReceiptsModule({ data }: { data: StudentDataHandl
             icon={Receipt}
           />
         ) : (
-          <div className="divide-y divide-border">
+          <ReviewList className="divide-y divide-border">
             {approvedPayments.map((p) => (
               <div
                 key={p.id}
@@ -1553,7 +1556,7 @@ export function StudentInvoicesReceiptsModule({ data }: { data: StudentDataHandl
                 </Button>
               </div>
             ))}
-          </div>
+          </ReviewList>
         )}
       </Panel>
     </div>
@@ -1798,7 +1801,7 @@ export function StudentProfileModule({ data }: { data: StudentDataHandle }) {
             </form>
 
             {(workspace?.profileCorrectionRequests ?? []).length > 0 && (
-              <div className="mt-4 divide-y divide-border border-t border-border pt-3">
+              <ReviewList className="mt-4 divide-y divide-border border-t border-border pt-3">
                 {(workspace?.profileCorrectionRequests ?? []).map((req) => (
                   <div
                     key={req.id}
@@ -1812,7 +1815,7 @@ export function StudentProfileModule({ data }: { data: StudentDataHandle }) {
                     </Badge>
                   </div>
                 ))}
-              </div>
+              </ReviewList>
             )}
           </Panel>
         </div>

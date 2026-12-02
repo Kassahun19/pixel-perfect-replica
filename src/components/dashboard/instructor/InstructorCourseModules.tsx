@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -127,6 +128,7 @@ export function InstructorCoursesModule({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [busy, setBusy] = useState(false);
 
   const [editorOpen, setEditorOpen] = useState(mode === "create");
@@ -181,7 +183,7 @@ export function InstructorCoursesModule({
     });
   }, [db.courses, search, statusFilter]);
 
-  const paged = useMemo(() => paginateRows(filtered, page, 8), [filtered, page]);
+  const paged = useMemo(() => paginateRows(filtered, page, pageSize), [filtered, page, pageSize]);
 
   function openCourseEditor(course: CourseRow | null) {
     setEditing(course);
@@ -797,7 +799,7 @@ export function InstructorCoursesModule({
                 );
               })}
             </div>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState
@@ -1153,6 +1155,7 @@ export function InstructorMaterialsModule({ data }: { data: InstructorDataHandle
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [editorOpen, setEditorOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<CourseMaterial | null>(null);
   const [editing, setEditing] = useState<CourseMaterial | null>(null);
@@ -1183,7 +1186,7 @@ export function InstructorMaterialsModule({ data }: { data: InstructorDataHandle
     });
   }, [workspace?.courseMaterials, courseFilter, typeFilter, search]);
 
-  const paged = useMemo(() => paginateRows(materials, page, 10), [materials, page]);
+  const paged = useMemo(() => paginateRows(materials, page, pageSize), [materials, page, pageSize]);
 
   async function uploadSelectedFile(
     file: File,
@@ -1396,7 +1399,7 @@ export function InstructorMaterialsModule({ data }: { data: InstructorDataHandle
       >
         {paged.items.length > 0 ? (
           <>
-            <Table>
+            <Table review={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Title & Topic</TableHead>
@@ -1485,7 +1488,7 @@ export function InstructorMaterialsModule({ data }: { data: InstructorDataHandle
                 })}
               </TableBody>
             </Table>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState
@@ -1921,7 +1924,7 @@ export function InstructorResourcesModule({ data }: { data: InstructorDataHandle
         }
       >
         {resources.length > 0 ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ReviewList className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {resources.map((r) => {
               const link = safeHref(r.url);
               return (
@@ -1990,7 +1993,7 @@ export function InstructorResourcesModule({ data }: { data: InstructorDataHandle
                 </div>
               );
             })}
-          </div>
+          </ReviewList>
         ) : (
           <EmptyState
             title="No digital resources yet"
@@ -2420,7 +2423,7 @@ export function InstructorAnnouncementsModule({
 
         <Panel title="Published & Scheduled Notices">
           {relevantAnnouncements.length > 0 ? (
-            <div className="space-y-3">
+            <ReviewList className="space-y-3">
               {relevantAnnouncements.map((a) => {
                 const meta = workspace?.announcementMeta[a.id];
                 const label = meta?.targetCourseId
@@ -2469,7 +2472,7 @@ export function InstructorAnnouncementsModule({
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           ) : (
             <EmptyState
               title="No announcements yet"

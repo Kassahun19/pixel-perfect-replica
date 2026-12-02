@@ -44,6 +44,7 @@ export function InstructorStudentProgressModule({ data }: { data: InstructorData
   const [supportOnly, setSupportOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const scale = workspace?.gradingScales.find((s) => s.isDefault) ?? workspace?.gradingScales[0];
 
@@ -109,7 +110,7 @@ export function InstructorStudentProgressModule({ data }: { data: InstructorData
       });
   }, [db.enrollments, db.progress, courseFilter, classFilter, supportOnly, search, maps, workspace, scale]);
 
-  const paged = useMemo(() => paginateRows(progressRows, page, 10), [progressRows, page]);
+  const paged = useMemo(() => paginateRows(progressRows, page, pageSize), [progressRows, page, pageSize]);
 
   const supportCount = progressRows.filter((r) => r.needsSupport).length;
   const avgCompletion = progressRows.length
@@ -188,7 +189,7 @@ export function InstructorStudentProgressModule({ data }: { data: InstructorData
       >
         {paged.items.length > 0 ? (
           <>
-            <Table>
+            <Table review={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Student</TableHead>
@@ -236,7 +237,7 @@ export function InstructorStudentProgressModule({ data }: { data: InstructorData
                 ))}
               </TableBody>
             </Table>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState

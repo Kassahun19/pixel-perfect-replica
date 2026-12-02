@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { checkCourseUnlockedForUser, subscribeToUserPaymentUnlocks } from "@/lib/payments/unlock";
 import { CourseThumbnail } from "@/components/site/CourseThumbnail";
 import { CourseSyllabus } from "@/components/site/CourseSyllabus";
+import { CourseRating } from "@/components/site/CourseRating";
 
 export const Route = createFileRoute("/courses/$slug")({
   loader: async ({ context, params }) => {
@@ -45,6 +46,7 @@ export const Route = createFileRoute("/courses/$slug")({
       </div>
     </PublicLayout>
   ),
+  errorComponent: () => <PublicLayout><div role="alert" className="mx-auto max-w-xl px-4 py-20">This course couldn’t be loaded. Please try again.</div></PublicLayout>,
   component: CourseDetail,
 });
 
@@ -223,6 +225,7 @@ function CourseDetail() {
               </>
             )}
           </div>
+          <CourseRating courseId={course.id} />
         </aside>
       </section>
     </PublicLayout>

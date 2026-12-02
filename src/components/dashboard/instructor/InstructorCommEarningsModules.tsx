@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -226,7 +227,7 @@ export function InstructorParentCommModule({ data }: { data: InstructorDataHandl
 
         <Panel title="Parent Communication History">
           {(workspace?.parentMessages ?? []).length > 0 ? (
-            <div className="space-y-3">
+            <ReviewList className="space-y-3">
               {(workspace?.parentMessages ?? []).map((m) => {
                 const parent = maps.profilesById.get(m.parentId);
                 return (
@@ -250,7 +251,7 @@ export function InstructorParentCommModule({ data }: { data: InstructorDataHandl
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           ) : (
             <EmptyState
               title="No parent messages yet"
@@ -377,7 +378,7 @@ export function InstructorStudentMessagesModule({ data }: { data: InstructorData
           }
         >
           {messages.length > 0 ? (
-            <div className="space-y-2.5">
+            <ReviewList className="space-y-2.5">
               {messages.map((m) => {
                 const otherId = m.senderId === user?.id ? m.recipientId : m.senderId;
                 const other = maps.profilesById.get(otherId);
@@ -409,7 +410,7 @@ export function InstructorStudentMessagesModule({ data }: { data: InstructorData
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           ) : (
             <EmptyState
               title="Inbox is empty"
@@ -566,7 +567,7 @@ export function InstructorDiscussionForumsModule({ data }: { data: InstructorDat
             }
           >
             {threads.length > 0 ? (
-              <div className="space-y-2">
+              <ReviewList className="space-y-2">
                 {threads.map((t) => (
                   <button
                     key={t.id}
@@ -590,7 +591,7 @@ export function InstructorDiscussionForumsModule({ data }: { data: InstructorDat
                     </p>
                   </button>
                 ))}
-              </div>
+              </ReviewList>
             ) : (
               <EmptyState
                 title="No forum discussions yet"
@@ -761,7 +762,7 @@ export function InstructorNotificationsModule({ data }: { data: InstructorDataHa
       <div className="grid gap-6 xl:grid-cols-[1.35fr_0.9fr]">
         <Panel title="Teaching Alerts & Notices">
           {(workspace?.notifications ?? []).length > 0 ? (
-            <div className="space-y-2.5">
+            <ReviewList className="space-y-2.5">
               {(workspace?.notifications ?? []).map((n) => {
                 const isRead = user ? n.readBy.includes(user.id) : false;
                 return (
@@ -797,7 +798,7 @@ export function InstructorNotificationsModule({ data }: { data: InstructorDataHa
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           ) : (
             <EmptyState
               title="All caught up"

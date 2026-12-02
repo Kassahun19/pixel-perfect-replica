@@ -95,8 +95,8 @@ export const Route = createFileRoute("/api/ai/evaluate-submission")({
               prompt: q.prompt,
               type: q.questionType,
               points: q.points,
-              markingScheme: q.markingScheme,
-              gradingCriteria: q.gradingCriteria,
+              ...(q.markingScheme !== undefined ? { markingScheme: q.markingScheme } : {}),
+              ...(q.gradingCriteria !== undefined ? { gradingCriteria: q.gradingCriteria } : {}),
               modelAnswer: q.correctAnswer,
               studentAnswer: studentAns,
             });

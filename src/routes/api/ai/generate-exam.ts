@@ -198,23 +198,23 @@ export const Route = createFileRoute("/api/ai/generate-exam")({
           const safeQuestions: ExamQuestion[] = Array.isArray(generated.questions)
             ? generated.questions.map((q: Record<string, unknown>, idx: number) => ({
                 id:
-                  (typeof q.id === "string" && q.id) ||
+                  (typeof q["id"] === "string" && q["id"]) ||
                   `q-${idx + 1}-${crypto.randomUUID().slice(0, 8)}`,
-                prompt: String(q.prompt || `Question ${idx + 1}`),
-                questionType: (typeof q.questionType === "string" &&
-                questionTypes.includes(q.questionType as ExamQuestionType)
-                  ? q.questionType
+                prompt: String(q["prompt"] || `Question ${idx + 1}`),
+                questionType: (typeof q["questionType"] === "string" &&
+                questionTypes.includes(q["questionType"] as ExamQuestionType)
+                  ? q["questionType"]
                   : "multiple_choice") as ExamQuestionType,
-                options: Array.isArray(q.options) ? q.options.map(String) : [],
-                correctAnswer: String(q.correctAnswer || ""),
-                points: Math.max(1, Number(q.points) || 10),
-                markingScheme: q.markingScheme ? String(q.markingScheme) : undefined,
+                options: Array.isArray(q["options"]) ? q["options"].map(String) : [],
+                correctAnswer: String(q["correctAnswer"] || ""),
+                points: Math.max(1, Number(q["points"]) || 10),
+                ...(q["markingScheme"] ? { markingScheme: String(q["markingScheme"]) } : {}),
                 difficulty:
-                  typeof q.difficulty === "string" &&
-                  ["beginner", "intermediate", "advanced"].includes(q.difficulty)
-                    ? (q.difficulty as "beginner" | "intermediate" | "advanced")
+                  typeof q["difficulty"] === "string" &&
+                  ["beginner", "intermediate", "advanced"].includes(q["difficulty"])
+                    ? (q["difficulty"] as "beginner" | "intermediate" | "advanced")
                     : difficulty,
-                gradingCriteria: q.gradingCriteria ? String(q.gradingCriteria) : undefined,
+                ...(q["gradingCriteria"] ? { gradingCriteria: String(q["gradingCriteria"]) } : {}),
               }))
             : [];
 

@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -529,7 +530,7 @@ export function AcademicManagementModule({
           }
         >
           {events.length > 0 ? (
-            <div className="space-y-2.5">
+            <ReviewList className="space-y-2.5">
               {events.map((ev) => (
                 <div
                   key={ev.id}
@@ -571,7 +572,7 @@ export function AcademicManagementModule({
                   </div>
                 </div>
               ))}
-            </div>
+            </ReviewList>
           ) : (
             <EmptyState
               title="No calendar events"
@@ -1308,7 +1309,7 @@ export function SubjectsCategoriesModule({ data }: { data: OwnerDataHandle }) {
 
       {/* Quick Course -> Category Assignment */}
       <Panel title="Assign Categories to Courses">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ReviewList className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {db.courses.map((course) => (
             <div
               key={course.id}
@@ -1330,7 +1331,7 @@ export function SubjectsCategoriesModule({ data }: { data: OwnerDataHandle }) {
               </select>
             </div>
           ))}
-        </div>
+        </ReviewList>
       </Panel>
 
       {/* Category Modal */}

@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -131,7 +132,7 @@ export function InstructorClassesModule({ data }: { data: InstructorDataHandle }
         }
       >
         {classes.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2">
+          <ReviewList className="grid gap-4 md:grid-cols-2">
             {classes.map((cls) => {
               const slots = (workspace?.timetables ?? []).filter((t) => t.classSectionId === cls.id);
               const att = computeAttendanceStats(
@@ -179,7 +180,7 @@ export function InstructorClassesModule({ data }: { data: InstructorDataHandle }
                 </div>
               );
             })}
-          </div>
+          </ReviewList>
         ) : (
           <EmptyState
             title="No classes assigned yet"
@@ -267,6 +268,7 @@ export function InstructorStudentsModule({
   const [courseFilter, setCourseFilter] = useState("all");
   const [classFilter, setClassFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [detailStudent, setDetailStudent] = useState<ProfileRow | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
 
@@ -322,7 +324,7 @@ export function InstructorStudentsModule({
       });
   }, [maps, workspace, db.enrollments, db.progress, scale, courseFilter, classFilter, search]);
 
-  const paged = useMemo(() => paginateRows(rows, page, 10), [rows, page]);
+  const paged = useMemo(() => paginateRows(rows, page, pageSize), [rows, page, pageSize]);
 
   function openRecord(stu: ProfileRow) {
     setDetailStudent(stu);
@@ -441,7 +443,7 @@ export function InstructorStudentsModule({
       >
         {paged.items.length > 0 ? (
           <>
-            <Table>
+            <Table review={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Student</TableHead>
@@ -491,7 +493,7 @@ export function InstructorStudentsModule({
                 ))}
               </TableBody>
             </Table>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState
@@ -1332,7 +1334,7 @@ export function InstructorLiveClassesModule({ data }: { data: InstructorDataHand
 
       <Panel title="Scheduled & Past Live Sessions">
         {sessions.length > 0 ? (
-          <div className="space-y-3">
+          <ReviewList className="space-y-3">
             {sessions.map((lc) => {
               const course = maps.coursesById.get(lc.courseId);
               const link = safeUrl(lc.meetingUrl);
@@ -1422,7 +1424,7 @@ export function InstructorLiveClassesModule({ data }: { data: InstructorDataHand
                 </div>
               );
             })}
-          </div>
+          </ReviewList>
         ) : (
           <EmptyState
             title="No live classes scheduled"

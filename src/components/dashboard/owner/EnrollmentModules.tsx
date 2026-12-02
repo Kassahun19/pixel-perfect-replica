@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -73,6 +74,7 @@ export function EnrollmentModules({
   const [courseFilter, setCourseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [enrollPage, setEnrollPage] = useState(1);
+  const [enrollPageSize, setEnrollPageSize] = useState(10);
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [enrollForm, setEnrollForm] = useState({
     studentId: "",
@@ -182,7 +184,7 @@ export function EnrollmentModules({
     statusFilter,
   ]);
 
-  const pagedEnrollments = paginateRows(enrichedEnrollments, enrollPage, 10);
+  const pagedEnrollments = paginateRows(enrichedEnrollments, enrollPage, enrollPageSize);
 
   const filteredRequests = useMemo(() => {
     const q = reqSearch.trim().toLowerCase();
@@ -645,7 +647,7 @@ export function EnrollmentModules({
 
           {pagedEnrollments.items.length > 0 ? (
             <>
-              <Table>
+              <Table review={false}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Student</TableHead>
@@ -746,7 +748,7 @@ export function EnrollmentModules({
                 page={pagedEnrollments.page}
                 pageCount={pagedEnrollments.pageCount}
                 onPage={setEnrollPage}
-              />
+              pageSize={enrollPageSize} onPageSize={setEnrollPageSize} total={pagedEnrollments.total} />
             </>
           ) : (
             <EmptyState
@@ -1039,7 +1041,7 @@ export function EnrollmentModules({
         <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
           <Panel title="Classes & Cohorts">
             {classes.length > 0 ? (
-              <div className="space-y-2">
+              <ReviewList className="space-y-2">
                 {classes.map((cls) => {
                   const isSelected = activeClass?.id === cls.id;
                   return (
@@ -1065,7 +1067,7 @@ export function EnrollmentModules({
                     </button>
                   );
                 })}
-              </div>
+              </ReviewList>
             ) : (
               <EmptyState title="No classes defined" text="Create a class section first." />
             )}

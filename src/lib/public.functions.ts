@@ -143,7 +143,8 @@ export const getPublicCourse = createServerFn({ method: "GET" })
           videos,
         })
       : videos;
-    const resolvedLessons = filteredLessons;
+    const visibleIds = new Set(filteredLessons.map((lesson) => lesson.id));
+    const resolvedLessons = fetchedLessons.filter((lesson) => visibleIds.has(lesson.id));
 
     return {
       course: {

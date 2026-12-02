@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -99,6 +100,7 @@ export function InstructorAssignmentsModule({
   const [statusFilter, setStatusFilter] = useState("all");
   const [courseFilter, setCourseFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [editing, setEditing] = useState<CourseAssignment | null>(null);
   const [editorOpen, setEditorOpen] = useState(mode === "create");
 
@@ -148,7 +150,7 @@ export function InstructorAssignmentsModule({
     });
   }, [workspace?.assignments, statusFilter, courseFilter, search]);
 
-  const paged = useMemo(() => paginateRows(filtered, page, 8), [filtered, page]);
+  const paged = useMemo(() => paginateRows(filtered, page, pageSize), [filtered, page, pageSize]);
 
   async function saveAssignment(e: React.FormEvent) {
     e.preventDefault();
@@ -274,7 +276,7 @@ export function InstructorAssignmentsModule({
       >
         {paged.items.length > 0 ? (
           <>
-            <Table>
+            <Table review={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Assignment</TableHead>
@@ -378,7 +380,7 @@ export function InstructorAssignmentsModule({
                 })}
               </TableBody>
             </Table>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState
@@ -1204,7 +1206,7 @@ export function InstructorQuestionBankModule({ data }: { data: InstructorDataHan
         }
       >
         {questions.length > 0 ? (
-          <div className="space-y-2.5">
+          <ReviewList className="space-y-2.5">
             {questions.map((q) => (
               <div
                 key={q.id}
@@ -1248,7 +1250,7 @@ export function InstructorQuestionBankModule({ data }: { data: InstructorDataHan
                 </div>
               </div>
             ))}
-          </div>
+          </ReviewList>
         ) : (
           <EmptyState
             title="Question Bank is empty"
@@ -1761,6 +1763,7 @@ export function InstructorSubmissionsModule({
 /* ========================================================================== */
 
 export function InstructorGradebookModule({ data }: { data: InstructorDataHandle }) {
+  const { user } = useAuth();
   const { db, workspace, maps, mutateWorkspace, can, setPrintable } = data;
   const [courseFilter, setCourseFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -1886,7 +1889,7 @@ export function InstructorGradebookModule({ data }: { data: InstructorDataHandle
           l.gpa.toFixed(2),
           l.remark,
         ]),
-        instructorName: user?.email ? user.email.split("@")[0] : "Course Instructor",
+        instructorName: user?.email?.split("@")[0] ?? "Course Instructor",
         deanName: "Office of the Academic Registrar",
         issueDate: new Date().toISOString(),
         footerNote:
@@ -1932,7 +1935,7 @@ export function InstructorGradebookModule({ data }: { data: InstructorDataHandle
         l.gpa.toFixed(2),
         l.remark,
       ]),
-      instructorName: user?.email ? user.email.split("@")[0] : "Course Instructor",
+      instructorName: user?.email?.split("@")[0] ?? "Course Instructor",
       deanName: "Office of the Academic Registrar",
       issueDate: new Date().toISOString(),
       footerNote:

@@ -23,7 +23,7 @@ export async function evaluateVideosBatchWithAI(
   courseDescription: string | null | undefined,
   videos: RelevantVideoInput[],
   threshold: number,
-  signal?: AbortSignal,
+  _signal?: AbortSignal,
 ): Promise<RelevanceDecision[]> {
   if (videos.length === 0) return [];
 
@@ -43,23 +43,23 @@ ${JSON.stringify(videoPayload, null, 2)}`;
 
   let jsonResult: unknown;
   try {
-    jsonResult = await generateJsonWithAiAuto(
-      [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userPrompt },
-      ],
-      { signal },
-    );
+    const response = await generateJsonWithAiAuto({
+      prompt: userPrompt,
+      systemInstruction: SYSTEM_PROMPT,
+      geminiApiKey: process.env["GEMINI_API_KEY"],
+      lovableApiKey: process.env["LOVABLE_API_KEY"],
+    });
+    jsonResult = JSON.parse(response);
   } catch {
     // Retry once on failure
     try {
-      jsonResult = await generateJsonWithAiAuto(
-        [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userPrompt },
-        ],
-        { signal },
-      );
+      const response = await generateJsonWithAiAuto({
+        prompt: userPrompt,
+        systemInstruction: SYSTEM_PROMPT,
+        geminiApiKey: process.env["GEMINI_API_KEY"],
+        lovableApiKey: process.env["LOVABLE_API_KEY"],
+      });
+      jsonResult = JSON.parse(response);
     } catch {
       return videos.map((v) => ({
         videoId: v.id,
@@ -71,7 +71,7 @@ ${JSON.stringify(videoPayload, null, 2)}`;
     }
   }
 
-  let items: Array<{ videoId?: unknown; score?: unknown; relevant?: unknown; reason?: unknown }> = [];
+  let items: unknown[] = [];
   if (Array.isArray(jsonResult)) {
     items = jsonResult;
   } else if (jsonResult && typeof jsonResult === "object" && "results" in jsonResult && Array.isArray((jsonResult as { results?: unknown }).results)) {
@@ -81,10 +81,11 @@ ${JSON.stringify(videoPayload, null, 2)}`;
   const decisionMap = new Map<string, RelevanceDecision>();
   for (const item of items) {
     if (!item || typeof item !== "object") continue;
-    const videoId = String(item.videoId ?? "");
-    const score = Number(item.score ?? 50);
-    const relevant = typeof item.relevant === "boolean" ? item.relevant : score >= threshold;
-    const reason = String(item.reason ?? "Evaluated by AI curriculum auditor.").slice(0, 120);
+    const result = item as Record<string, unknown>;
+    const videoId = String(result["videoId"] ?? "");
+    const score = Number(result["score"] ?? 50);
+    const relevant = typeof result["relevant"] === "boolean" ? result["relevant"] : score >= threshold;
+    const reason = String(result["reason"] ?? "Evaluated by AI curriculum auditor.").slice(0, 120);
     if (videoId) {
       decisionMap.set(videoId, {
         videoId,

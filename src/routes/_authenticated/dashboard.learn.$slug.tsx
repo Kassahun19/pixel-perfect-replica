@@ -31,6 +31,14 @@ import { VideoPlayer } from "@/components/dashboard/VideoPlayer";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/learn/$slug")({
+  head: () => ({ meta: [
+    { title: "Course video player — Ezana Academy" },
+    { name: "description", content: "Watch Ezana Academy course lessons and follow your learning progress." },
+    { property: "og:title", content: "Course video player — Ezana Academy" },
+    { property: "og:description", content: "Your Ezana Academy course lessons and learning progress." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): { lesson?: string | undefined } => ({
     lesson: typeof s["lesson"] === "string" ? s["lesson"] : undefined,
   }),

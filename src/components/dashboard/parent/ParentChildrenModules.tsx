@@ -1,3 +1,5 @@
+import { ReviewList } from "@/components/ui/review-list";
+import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
 import {
   ArrowLeftRight,
@@ -138,7 +140,7 @@ export function ParentAllChildrenModule({
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <ReviewList className="grid gap-4 md:grid-cols-2">
           {rows.map((r) => {
             const isSelected = r.id === data.selectedChildId;
             return (
@@ -244,7 +246,7 @@ export function ParentAllChildrenModule({
               </Panel>
             );
           })}
-        </div>
+        </ReviewList>
       )}
     </div>
   );
@@ -409,7 +411,7 @@ export function ParentChildProfilesModule({ data }: { data: ParentDataHandle }) 
               No instructors currently assigned to {child.profile?.first_name || "this child"}’s courses.
             </p>
           ) : (
-            <div className="space-y-3">
+            <ReviewList className="space-y-3">
               {childInstructors.map((inst) => (
                 <div
                   key={inst.id}
@@ -424,7 +426,7 @@ export function ParentChildProfilesModule({ data }: { data: ParentDataHandle }) 
                   <Badge variant="secondary">Instructor</Badge>
                 </div>
               ))}
-            </div>
+            </ReviewList>
           )}
         </Panel>
       </div>
@@ -435,7 +437,7 @@ export function ParentChildProfilesModule({ data }: { data: ParentDataHandle }) 
             No correction requests submitted for this student yet.
           </p>
         ) : (
-          <div className="divide-y divide-border">
+          <ReviewList className="divide-y divide-border">
             {correctionHistory.map((req) => (
               <div
                 key={req.id}
@@ -462,7 +464,7 @@ export function ParentChildProfilesModule({ data }: { data: ParentDataHandle }) 
                 </Badge>
               </div>
             ))}
-          </div>
+          </ReviewList>
         )}
       </Panel>
 
@@ -632,7 +634,7 @@ export function ParentAcademicInfoModule({ data }: { data: ParentDataHandle }) {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <Table className="w-full text-left text-sm">
               <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-4">Course</th>
@@ -667,7 +669,7 @@ export function ParentAcademicInfoModule({ data }: { data: ParentDataHandle }) {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </Panel>

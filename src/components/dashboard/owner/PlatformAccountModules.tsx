@@ -989,6 +989,7 @@ export function AuditLogsModule({ data }: { data: OwnerDataHandle }) {
   const [entityFilter, setEntityFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const entities = useMemo(() => [...new Set(db.audit.map((a) => a.entity))], [db.audit]);
 
@@ -1006,7 +1007,7 @@ export function AuditLogsModule({ data }: { data: OwnerDataHandle }) {
     });
   }, [db.audit, maps.profilesById, search, actorFilter, entityFilter, dateFrom]);
 
-  const paged = paginateRows(filtered, page, 15);
+  const paged = paginateRows(filtered, page, pageSize);
 
   function exportLogs() {
     if (!filtered.length) {
@@ -1102,7 +1103,7 @@ export function AuditLogsModule({ data }: { data: OwnerDataHandle }) {
 
         {paged.items.length > 0 ? (
           <>
-            <Table>
+            <Table review={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Timestamp</TableHead>
@@ -1139,7 +1140,7 @@ export function AuditLogsModule({ data }: { data: OwnerDataHandle }) {
                 })}
               </TableBody>
             </Table>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState

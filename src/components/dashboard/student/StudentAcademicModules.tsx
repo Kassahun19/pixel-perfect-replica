@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -232,6 +233,7 @@ export function StudentAttendanceModule({ data }: { data: StudentDataHandle }) {
   const [courseFilter, setCourseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [disputeTarget, setDisputeTarget] = useState<AttendanceRecord | null>(null);
   const [disputeReason, setDisputeReason] = useState("");
@@ -245,7 +247,7 @@ export function StudentAttendanceModule({ data }: { data: StudentDataHandle }) {
   }, [courseFilter, statusFilter, workspace?.attendance]);
 
   const stats = useMemo(() => computeAttendanceStats(records), [records]);
-  const { items: rows, pageCount, page: safePage } = paginateRows(records, page, 10);
+  const { items: rows, pageCount, page: safePage } = paginateRows(records, page, pageSize);
 
   async function submitDiscrepancy() {
     if (!user || !disputeTarget || !disputeReason.trim()) return;
@@ -347,7 +349,7 @@ export function StudentAttendanceModule({ data }: { data: StudentDataHandle }) {
             icon={CalendarDays}
           />
         ) : (
-          <Table>
+          <Table review={false}>
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
@@ -405,12 +407,12 @@ export function StudentAttendanceModule({ data }: { data: StudentDataHandle }) {
             </TableBody>
           </Table>
         )}
-        <Pager page={safePage} pageCount={pageCount} onPage={setPage} />
+        <Pager page={safePage} pageCount={pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={records.length} />
       </Panel>
 
       {(workspace?.attendanceDisputes ?? []).length > 0 && (
         <Panel title="Submitted Discrepancy Reports">
-          <div className="divide-y divide-border">
+          <ReviewList className="divide-y divide-border">
             {(workspace?.attendanceDisputes ?? []).map((d) => (
               <div
                 key={d.id}
@@ -427,7 +429,7 @@ export function StudentAttendanceModule({ data }: { data: StudentDataHandle }) {
                 </Badge>
               </div>
             ))}
-          </div>
+          </ReviewList>
         </Panel>
       )}
 
@@ -598,7 +600,7 @@ export function StudentAssignmentsModule({ data }: { data: StudentDataHandle }) 
             icon={ClipboardList}
           />
         ) : (
-          <div className="space-y-3">
+          <ReviewList className="space-y-3">
             {list.map((a) => {
               const sub = subByAssignment.get(a.id);
               const overdue =
@@ -667,7 +669,7 @@ export function StudentAssignmentsModule({ data }: { data: StudentDataHandle }) 
                 </div>
               );
             })}
-          </div>
+          </ReviewList>
         )}
       </Panel>
 
@@ -826,7 +828,7 @@ export function StudentExamsModule({
             icon={ClipboardCheck}
           />
         ) : (
-          <div className="space-y-3">
+          <ReviewList className="space-y-3">
             {list.map((ex) => {
               const sub = subByExam.get(ex.id);
               const isGraded = sub?.status === "graded";
@@ -897,7 +899,7 @@ export function StudentExamsModule({
                 </div>
               );
             })}
-          </div>
+          </ReviewList>
         )}
       </Panel>
 
@@ -1434,7 +1436,7 @@ export function StudentLearningProgressModule({
             icon={BarChart3}
           />
         ) : (
-          <div className="space-y-4">
+          <ReviewList className="space-y-4">
             {courseRows.map((row) => (
               <div
                 key={row.course.id}
@@ -1466,7 +1468,7 @@ export function StudentLearningProgressModule({
                 </div>
               </div>
             ))}
-          </div>
+          </ReviewList>
         )}
       </Panel>
     </div>
@@ -1528,7 +1530,7 @@ export function StudentCertificatesModule({ data }: { data: StudentDataHandle })
             icon={Award}
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <ReviewList className="grid gap-4 md:grid-cols-2">
             {certs.map((cert) => {
               const courseTitle = maps.coursesById.get(cert.courseId)?.title ?? "Course";
               return (
@@ -1565,7 +1567,7 @@ export function StudentCertificatesModule({ data }: { data: StudentDataHandle })
                 </article>
               );
             })}
-          </div>
+          </ReviewList>
         )}
       </Panel>
     </div>

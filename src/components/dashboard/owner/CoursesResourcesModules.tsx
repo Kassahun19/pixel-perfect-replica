@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -608,7 +609,7 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
       </div>
 
       {courses.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ReviewList className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {courses.map((course) => {
             const meta = workspace?.courseMeta[course.id];
             const inst = course.instructor_id
@@ -711,7 +712,7 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
               </article>
             );
           })}
-        </div>
+        </ReviewList>
       ) : (
         <EmptyState
           title="No courses found"

@@ -65,6 +65,7 @@ export function UserManagementModule({ data }: { data: OwnerDataHandle }) {
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState({
@@ -102,7 +103,7 @@ export function UserManagementModule({ data }: { data: OwnerDataHandle }) {
     });
   }, [db.profiles, maps.rolesByUser, search, roleFilter, statusFilter]);
 
-  const paged = paginateRows(filtered, page, 10);
+  const paged = paginateRows(filtered, page, pageSize);
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
@@ -268,7 +269,7 @@ export function UserManagementModule({ data }: { data: OwnerDataHandle }) {
 
         {paged.items.length > 0 ? (
           <>
-            <Table>
+            <Table review={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>User</TableHead>
@@ -387,7 +388,7 @@ export function UserManagementModule({ data }: { data: OwnerDataHandle }) {
                 })}
               </TableBody>
             </Table>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState
@@ -598,6 +599,7 @@ export function StudentRecordsModule({ data }: { data: OwnerDataHandle }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [classFilter, setClassFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [registerOpen, setRegisterOpen] = useState(false);
   const [newStudent, setNewStudent] = useState({
@@ -644,7 +646,7 @@ export function StudentRecordsModule({ data }: { data: OwnerDataHandle }) {
       });
   }, [db.profiles, maps.rolesByUser, workspace?.studentMeta, search, statusFilter, classFilter]);
 
-  const paged = paginateRows(students, page, 10);
+  const paged = paginateRows(students, page, pageSize);
   const defaultScale =
     workspace?.gradingScales.find((s) => s.isDefault) ?? workspace?.gradingScales[0];
 
@@ -874,7 +876,7 @@ export function StudentRecordsModule({ data }: { data: OwnerDataHandle }) {
 
         {paged.items.length > 0 ? (
           <>
-            <Table>
+            <Table review={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>ID / Student</TableHead>
@@ -944,7 +946,7 @@ export function StudentRecordsModule({ data }: { data: OwnerDataHandle }) {
                 })}
               </TableBody>
             </Table>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState

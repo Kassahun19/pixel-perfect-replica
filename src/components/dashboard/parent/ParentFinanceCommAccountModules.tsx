@@ -1,3 +1,5 @@
+import { ReviewList } from "@/components/ui/review-list";
+import { Table } from "@/components/ui/table";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -135,7 +137,7 @@ export function ParentChildFeesModule({
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <Table className="w-full text-left text-sm">
               <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-4">Fee Plan</th>
@@ -183,7 +185,7 @@ export function ParentChildFeesModule({
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </Panel>
@@ -468,6 +470,7 @@ export function ParentPaymentHistoryModule({ data }: { data: ParentDataHandle })
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [previewReceipt, setPreviewReceipt] = useState<{
     url: string;
     reference: string;
@@ -491,7 +494,7 @@ export function ParentPaymentHistoryModule({ data }: { data: ParentDataHandle })
     });
   }, [childFilter, data.db.payments, data.maps, search, statusFilter]);
 
-  const paged = paginateRows(filtered, page, 12);
+  const paged = paginateRows(filtered, page, pageSize);
 
   async function openReceipt(path: string | null, refCode: string) {
     const signedUrl = await data.getSignedReceiptUrl(path);
@@ -565,7 +568,7 @@ export function ParentPaymentHistoryModule({ data }: { data: ParentDataHandle })
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <Table review={false} className="w-full text-left text-sm">
                 <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-4">Date</th>
@@ -627,13 +630,13 @@ export function ParentPaymentHistoryModule({ data }: { data: ParentDataHandle })
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
             <Pager
               page={paged.page}
               pageCount={paged.pageCount}
               onPage={setPage}
-            />
+            pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         )}
       </Panel>
@@ -749,7 +752,7 @@ export function ParentOutstandingBalancesModule({
             icon={CheckCircle2}
           />
         ) : (
-          <div className="space-y-3">
+          <ReviewList className="space-y-3">
             {unpaidPlans.map(({ fp, balance, st }) => (
               <div
                 key={fp.id}
@@ -782,7 +785,7 @@ export function ParentOutstandingBalancesModule({
                 </div>
               </div>
             ))}
-          </div>
+          </ReviewList>
         )}
       </Panel>
     </div>
@@ -889,7 +892,7 @@ export function ParentInvoicesReceiptsModule({ data }: { data: ParentDataHandle 
               icon={FileCheck2}
             />
           ) : (
-            <div className="space-y-2.5">
+            <ReviewList className="space-y-2.5">
               {invoices.map((inv) => (
                 <div
                   key={inv.id}
@@ -908,7 +911,7 @@ export function ParentInvoicesReceiptsModule({ data }: { data: ParentDataHandle 
                   </Button>
                 </div>
               ))}
-            </div>
+            </ReviewList>
           )}
         </Panel>
 
@@ -920,7 +923,7 @@ export function ParentInvoicesReceiptsModule({ data }: { data: ParentDataHandle 
               icon={Receipt}
             />
           ) : (
-            <div className="space-y-2.5">
+            <ReviewList className="space-y-2.5">
               {approvedPayments.map((p) => (
                 <div
                   key={p.id}
@@ -940,7 +943,7 @@ export function ParentInvoicesReceiptsModule({ data }: { data: ParentDataHandle 
                   </Button>
                 </div>
               ))}
-            </div>
+            </ReviewList>
           )}
         </Panel>
       </div>
@@ -1303,7 +1306,7 @@ export function ParentAnnouncementsModule({ data }: { data: ParentDataHandle }) 
           icon={Megaphone}
         />
       ) : (
-        <div className="space-y-3">
+        <ReviewList className="space-y-3">
           {filtered.map((a) => (
             <Panel
               key={a.id}
@@ -1317,7 +1320,7 @@ export function ParentAnnouncementsModule({ data }: { data: ParentDataHandle }) 
               <p className="whitespace-pre-wrap text-sm text-foreground/90">{a.body}</p>
             </Panel>
           ))}
-        </div>
+        </ReviewList>
       )}
     </div>
   );
@@ -1381,7 +1384,7 @@ export function ParentNotificationsModule({
           icon={Bell}
         />
       ) : (
-        <div className="space-y-2.5">
+        <ReviewList className="space-y-2.5">
           {items.map((n) => {
             const isRead = user ? n.readBy.includes(user.id) : true;
             return (
@@ -1422,7 +1425,7 @@ export function ParentNotificationsModule({
               </div>
             );
           })}
-        </div>
+        </ReviewList>
       )}
     </div>
   );
@@ -1572,7 +1575,7 @@ export function ParentProfileModule({ data }: { data: ParentDataHandle }) {
 
       {myCorrections.length > 0 && (
         <Panel title="Account Correction Requests">
-          <div className="divide-y divide-border">
+          <ReviewList className="divide-y divide-border">
             {myCorrections.map((c) => (
               <div
                 key={c.id}
@@ -1587,7 +1590,7 @@ export function ParentProfileModule({ data }: { data: ParentDataHandle }) {
                 <Badge variant={c.status === "approved" ? "success" : "gold"}>{c.status}</Badge>
               </div>
             ))}
-          </div>
+          </ReviewList>
         </Panel>
       )}
 
@@ -1810,7 +1813,7 @@ export function ParentLinkedChildrenModule({ data }: { data: ParentDataHandle })
 
       {(ws?.childLinkRequests ?? []).length > 0 && (
         <Panel title="Link Request History">
-          <div className="divide-y divide-border">
+          <ReviewList className="divide-y divide-border">
             {(ws?.childLinkRequests ?? []).map((req) => (
               <div
                 key={req.id}
@@ -1839,7 +1842,7 @@ export function ParentLinkedChildrenModule({ data }: { data: ParentDataHandle })
                 </Badge>
               </div>
             ))}
-          </div>
+          </ReviewList>
         </Panel>
       )}
     </div>

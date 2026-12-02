@@ -1,3 +1,5 @@
+import { ReviewList } from "@/components/ui/review-list";
+import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -122,7 +124,7 @@ export function ParentEnrolledCoursesModule({ data }: { data: ParentDataHandle }
           icon={BookOpen}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <ReviewList className="grid gap-4 md:grid-cols-2">
           {filtered.map((course) => {
             const lessons = data.maps.lessonsByCourse.get(course.id) ?? [];
             const done = child.progress.filter((p) => p.course_id === course.id).length;
@@ -187,7 +189,7 @@ export function ParentEnrolledCoursesModule({ data }: { data: ParentDataHandle }
               </Panel>
             );
           })}
-        </div>
+        </ReviewList>
       )}
 
       <Dialog open={!!detailCourse} onOpenChange={(o) => !o && setDetailCourse(null)}>
@@ -304,7 +306,7 @@ export function ParentCourseProgressModule({ data }: { data: ParentDataHandle })
             icon={TrendingUp}
           />
         ) : (
-          <div className="space-y-4">
+          <ReviewList className="space-y-4">
             {child.courses.map((course) => {
               const total = data.maps.lessonsByCourse.get(course.id)?.length ?? 0;
               const done = child.progress.filter((p) => p.course_id === course.id).length;
@@ -334,7 +336,7 @@ export function ParentCourseProgressModule({ data }: { data: ParentDataHandle })
                 </div>
               );
             })}
-          </div>
+          </ReviewList>
         )}
       </Panel>
 
@@ -449,7 +451,7 @@ export function ParentTimetablesModule({ data }: { data: ParentDataHandle }) {
             icon={CalendarClock}
           />
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
+          <ReviewList className="grid gap-3 md:grid-cols-2">
             {visibleSlots.map((slot) => (
               <div
                 key={slot.id}
@@ -478,7 +480,7 @@ export function ParentTimetablesModule({ data }: { data: ParentDataHandle }) {
                 </div>
               </div>
             ))}
-          </div>
+          </ReviewList>
         )}
       </Panel>
 
@@ -487,7 +489,7 @@ export function ParentTimetablesModule({ data }: { data: ParentDataHandle }) {
           {upcomingLives.length === 0 ? (
             <p className="text-sm text-muted-foreground">No scheduled live classes.</p>
           ) : (
-            <div className="space-y-2.5">
+            <ReviewList className="space-y-2.5">
               {upcomingLives.map((lc) => (
                 <div
                   key={lc.id}
@@ -505,7 +507,7 @@ export function ParentTimetablesModule({ data }: { data: ParentDataHandle }) {
                   </Badge>
                 </div>
               ))}
-            </div>
+            </ReviewList>
           )}
         </Panel>
 
@@ -513,7 +515,7 @@ export function ParentTimetablesModule({ data }: { data: ParentDataHandle }) {
           {upcomingExams.length === 0 ? (
             <p className="text-sm text-muted-foreground">No upcoming examinations scheduled.</p>
           ) : (
-            <div className="space-y-2.5">
+            <ReviewList className="space-y-2.5">
               {upcomingExams.map((ex) => (
                 <div
                   key={ex.id}
@@ -531,7 +533,7 @@ export function ParentTimetablesModule({ data }: { data: ParentDataHandle }) {
                   </Badge>
                 </div>
               ))}
-            </div>
+            </ReviewList>
           )}
         </Panel>
       </div>
@@ -545,6 +547,7 @@ export function ParentAttendanceModule({ data }: { data: ParentDataHandle }) {
   const [courseFilter, setCourseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [disputeTargetId, setDisputeTargetId] = useState<string | null>(null);
   const [disputeReason, setDisputeReason] = useState("");
 
@@ -558,7 +561,7 @@ export function ParentAttendanceModule({ data }: { data: ParentDataHandle }) {
     [child.attendance, courseFilter, statusFilter],
   );
 
-  const paged = paginateRows(filtered, page, 12);
+  const paged = paginateRows(filtered, page, pageSize);
 
   const summary = useMemo(() => {
     const present = child.attendance.filter((a) => a.status === "present").length;
@@ -664,7 +667,7 @@ export function ParentAttendanceModule({ data }: { data: ParentDataHandle }) {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <Table review={false} className="w-full text-left text-sm">
                 <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-4">Date</th>
@@ -712,20 +715,20 @@ export function ParentAttendanceModule({ data }: { data: ParentDataHandle }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
             <Pager
               page={paged.page}
               pageCount={paged.pageCount}
               onPage={setPage}
-            />
+            pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         )}
       </Panel>
 
       {childDisputes.length > 0 && (
         <Panel title="Submitted Attendance Inquiries">
-          <div className="divide-y divide-border">
+          <ReviewList className="divide-y divide-border">
             {childDisputes.map((d) => (
               <div
                 key={d.id}
@@ -738,7 +741,7 @@ export function ParentAttendanceModule({ data }: { data: ParentDataHandle }) {
                 <Badge variant={d.status === "resolved" ? "success" : "gold"}>{d.status}</Badge>
               </div>
             ))}
-          </div>
+          </ReviewList>
         </Panel>
       )}
 
@@ -931,7 +934,7 @@ export function ParentGradesModule({ data }: { data: ParentDataHandle }) {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <Table className="w-full text-left text-sm">
               <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-4">Course</th>
@@ -970,7 +973,7 @@ export function ParentGradesModule({ data }: { data: ParentDataHandle }) {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </Panel>
@@ -1047,7 +1050,7 @@ export function ParentAssignmentsExamsModule({ data }: { data: ParentDataHandle 
               icon={ClipboardCheck}
             />
           ) : (
-            <div className="space-y-3">
+            <ReviewList className="space-y-3">
               {assignments.map((a) => {
                 const sub = subByAsg.get(a.id);
                 const status = sub?.status ?? "pending";
@@ -1088,7 +1091,7 @@ export function ParentAssignmentsExamsModule({ data }: { data: ParentDataHandle 
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           )}
         </Panel>
 
@@ -1100,7 +1103,7 @@ export function ParentAssignmentsExamsModule({ data }: { data: ParentDataHandle 
               icon={FileCheck2}
             />
           ) : (
-            <div className="space-y-3">
+            <ReviewList className="space-y-3">
               {exams.map((ex) => {
                 const sub = subByExam.get(ex.id);
                 return (
@@ -1133,7 +1136,7 @@ export function ParentAssignmentsExamsModule({ data }: { data: ParentDataHandle 
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           )}
         </Panel>
       </div>
@@ -1205,7 +1208,7 @@ export function ParentExamResultsModule({ data }: { data: ParentDataHandle }) {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <Table className="w-full text-left text-sm">
               <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-4">Exam</th>
@@ -1238,7 +1241,7 @@ export function ParentExamResultsModule({ data }: { data: ParentDataHandle }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </Panel>
@@ -1313,7 +1316,7 @@ export function ParentLearningProgressModule({ data }: { data: ParentDataHandle 
             icon={BarChart3}
           />
         ) : (
-          <div className="space-y-4">
+          <ReviewList className="space-y-4">
             {insights.map((row) => (
               <div key={row.course.id} className="rounded-xl border border-border p-4 tabular-nums">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1331,7 +1334,7 @@ export function ParentLearningProgressModule({ data }: { data: ParentDataHandle 
                 </div>
               </div>
             ))}
-          </div>
+          </ReviewList>
         )}
       </Panel>
     </div>
@@ -1380,7 +1383,7 @@ export function ParentCertificatesModule({ data }: { data: ParentDataHandle }) {
           icon={Award}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <ReviewList className="grid gap-4 md:grid-cols-2">
           {child.certificates.map((cert) => {
             const course = data.maps.coursesById.get(cert.courseId);
             return (
@@ -1422,7 +1425,7 @@ export function ParentCertificatesModule({ data }: { data: ParentDataHandle }) {
               </Panel>
             );
           })}
-        </div>
+        </ReviewList>
       )}
     </div>
   );
@@ -1490,7 +1493,7 @@ export function ParentResourcesModule({ data }: { data: ParentDataHandle }) {
           icon={Library}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <ReviewList className="grid gap-4 md:grid-cols-2">
           {visibleResources.map((r) => {
             const href = safeHref(r.url);
             return (
@@ -1526,7 +1529,7 @@ export function ParentResourcesModule({ data }: { data: ParentDataHandle }) {
               </Panel>
             );
           })}
-        </div>
+        </ReviewList>
       )}
 
       <Dialog open={!!previewResource} onOpenChange={(o) => !o && setPreviewResource(null)}>

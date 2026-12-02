@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -207,7 +208,7 @@ export function ParentCommunicationModule({ data }: { data: OwnerDataHandle }) {
 
         <Panel title={`Parent Message History (${(workspace?.parentMessages ?? []).length})`}>
           {(workspace?.parentMessages ?? []).length > 0 ? (
-            <div className="space-y-3">
+            <ReviewList className="space-y-3">
               {(workspace?.parentMessages ?? []).map((msg) => {
                 const parent = maps.profilesById.get(msg.parentId);
                 const student = msg.studentId ? maps.profilesById.get(msg.studentId) : undefined;
@@ -250,7 +251,7 @@ export function ParentCommunicationModule({ data }: { data: OwnerDataHandle }) {
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           ) : (
             <EmptyState title="No parent conversations yet" icon={MessageSquareHeart} />
           )}
@@ -400,7 +401,7 @@ export function MessagesModule({ data }: { data: OwnerDataHandle }) {
           </div>
 
           {messages.length > 0 ? (
-            <div className="space-y-3">
+            <ReviewList className="space-y-3">
               {messages.map((m) => {
                 const sender = maps.profilesById.get(m.senderId);
                 const recip = maps.profilesById.get(m.recipientId);
@@ -476,7 +477,7 @@ export function MessagesModule({ data }: { data: OwnerDataHandle }) {
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           ) : (
             <EmptyState title="No messages in this folder" icon={Mail} />
           )}
@@ -669,7 +670,7 @@ export function AnnouncementsModule({ data }: { data: OwnerDataHandle }) {
         </Panel>
       )}
 
-      <div className="space-y-3">
+      <ReviewList className="space-y-3">
         {db.announcements.map((a) => {
           const meta = workspace?.announcementMeta[a.id];
           const isFuture = new Date(a.publish_at).getTime() > Date.now();
@@ -738,7 +739,7 @@ export function AnnouncementsModule({ data }: { data: OwnerDataHandle }) {
         {db.announcements.length === 0 && (
           <EmptyState title="No announcements yet" icon={Megaphone} />
         )}
-      </div>
+      </ReviewList>
     </div>
   );
 }
@@ -840,7 +841,7 @@ export function NotificationsModule({ data }: { data: OwnerDataHandle }) {
 
         <Panel title={`Notification Feed (${list.length})`}>
           {list.length > 0 ? (
-            <div className="space-y-3">
+            <ReviewList className="space-y-3">
               {list.map((n) => {
                 const isRead = user ? n.readBy.includes(user.id) : false;
                 return (
@@ -898,7 +899,7 @@ export function NotificationsModule({ data }: { data: OwnerDataHandle }) {
                   </div>
                 );
               })}
-            </div>
+            </ReviewList>
           ) : (
             <EmptyState title="No notifications yet" icon={Bell} />
           )}
@@ -992,7 +993,7 @@ export function SupportFeedbackModule({ data }: { data: OwnerDataHandle }) {
       />
 
       {tickets.length > 0 ? (
-        <div className="space-y-4">
+        <ReviewList className="space-y-4">
           {tickets.map((msg) => (
             <TicketCard
               key={msg.id}
@@ -1003,7 +1004,7 @@ export function SupportFeedbackModule({ data }: { data: OwnerDataHandle }) {
               onSave={saveTicket}
             />
           ))}
-        </div>
+        </ReviewList>
       ) : (
         <EmptyState
           title="No support tickets in this view"

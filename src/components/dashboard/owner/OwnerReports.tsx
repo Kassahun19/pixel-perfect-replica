@@ -44,6 +44,7 @@ export function OwnerReports({ data }: { data: OwnerDataHandle }) {
   const [classFilter, setClassFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const canExport = can("reports", "export");
   const defaultScale =
@@ -383,7 +384,7 @@ export function OwnerReports({ data }: { data: OwnerDataHandle }) {
     defaultScale,
   ]);
 
-  const paged = paginateRows(reportPayload.rows as Array<Record<string, unknown>>, page, 12);
+  const paged = paginateRows(reportPayload.rows as Array<Record<string, unknown>>, page, pageSize);
 
   function handleExportCsv() {
     if (!canExport) {
@@ -640,7 +641,7 @@ export function OwnerReports({ data }: { data: OwnerDataHandle }) {
       >
         {paged.items.length > 0 ? (
           <>
-            <Table>
+            <Table review={false}>
               <TableHeader>
                 <TableRow>
                   {reportPayload.columns.map((col) => (
@@ -660,7 +661,7 @@ export function OwnerReports({ data }: { data: OwnerDataHandle }) {
                 ))}
               </TableBody>
             </Table>
-            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} />
+            <Pager page={paged.page} pageCount={paged.pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={paged.total} />
           </>
         ) : (
           <EmptyState

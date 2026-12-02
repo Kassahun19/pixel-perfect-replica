@@ -31,7 +31,8 @@ use the editor.
 
 ## Project rules
 - Homepage statistics use a server-only aggregate RPC; never expose private rows or fabricate counts/ratings when data is unavailable.
-- Dashboard tabular lists use the shared Table review controls; pre-paginated lists opt out and use the shared Pager with a selectable row limit to avoid double pagination.
+- Dashboard tables and repeated card lists use shared Table/ReviewList review controls; pre-paginated lists opt out and use Pager with a selectable row limit to avoid double pagination.
+- Course ratings are caller-owned, one per enrolled user/course, validated in both the server function and database; homepage averages come only from persisted ratings for published courses.
 - Payment receipts live in the private `payment-receipts` bucket under `<uploader id>/...`; `payments.receipt_path` stores the path and staff view it via short-lived signed URLs — keeps receipts private to the payer and Owner/Admin.
 - Payment accounts, the online pay link and receipt limits live only in `src/lib/payment-info.ts` — one place to update when the owner changes them.
 - Lesson videos render through `VideoPlayer` (direct files or YouTube embeds, with a bundled fallback clip) — so any video link format plays in-site.

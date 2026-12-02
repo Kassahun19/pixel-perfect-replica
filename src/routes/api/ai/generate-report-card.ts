@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/ai/generate-report-card")({
         // Retrieve student profile
         const { data: profile } = await auth.auth.supabase
           .from("profiles")
-          .select("id,full_name,email")
+          .select("id,first_name,last_name,email")
           .eq("id", studentId)
           .maybeSingle();
 
@@ -69,7 +69,7 @@ export const Route = createFileRoute("/api/ai/generate-report-card")({
           ? buildReportCard(studentId, studentGrades, defaultScale, coursesById)
           : null;
 
-        const studentName = profile?.full_name || "Student";
+        const studentName = profile ? `${profile.first_name} ${profile.last_name}`.trim() || "Student" : "Student";
         const targetCourse = courseId && courseId !== "all" ? coursesById.get(courseId) : null;
         const targetCourseTitle = targetCourse?.title ?? "All Enrolled Courses";
 

@@ -50,11 +50,11 @@ export interface PrintableReportPayload {
   isReportCard?: boolean;
   institutionSubtitle?: string;
   academicStanding?: string;
-  executiveSummary?: string;
-  strengths?: string[];
-  areasForImprovement?: string[];
-  instructorComments?: string;
-  deanRemarks?: string;
+  executiveSummary?: string | undefined;
+  strengths?: string[] | undefined;
+  areasForImprovement?: string[] | undefined;
+  instructorComments?: string | undefined;
+  deanRemarks?: string | undefined;
   gradingScaleLegend?: Array<{ grade: string; range: string; gpa: string; remark: string }>;
   issueDate?: string;
   instructorName?: string;

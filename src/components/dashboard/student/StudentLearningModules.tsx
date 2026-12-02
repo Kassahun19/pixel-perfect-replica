@@ -1,3 +1,4 @@
+import { ReviewList } from "@/components/ui/review-list";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -88,6 +89,7 @@ export function StudentMyCoursesModule({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "in_progress" | "completed">("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [detailCourse, setDetailCourse] = useState<CourseRow | null>(null);
 
   const enriched = useMemo(() => {
@@ -135,7 +137,7 @@ export function StudentMyCoursesModule({
       });
   }, [db.progress, maps, search, statusFilter, workspace]);
 
-  const { items: rows, pageCount, page: safePage } = paginateRows(enriched, page, 6);
+  const { items: rows, pageCount, page: safePage } = paginateRows(enriched, page, pageSize);
 
   return (
     <div className="space-y-6">
@@ -280,7 +282,7 @@ export function StudentMyCoursesModule({
             ))}
           </div>
         )}
-        <Pager page={safePage} pageCount={pageCount} onPage={setPage} />
+        <Pager page={safePage} pageCount={pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={enriched.length} />
       </Panel>
 
       {/* Course Details & Syllabus Dialog */}
@@ -431,6 +433,7 @@ export function StudentExploreCoursesModule({
   const [levelFilter, setLevelFilter] = useState("all");
   const [instructorFilter, setInstructorFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [requestCourse, setRequestCourse] = useState<CourseRow | null>(null);
   const [requestNotes, setRequestNotes] = useState("");
@@ -468,7 +471,7 @@ export function StudentExploreCoursesModule({
     });
   }, [categoryFilter, db.courses, instructorFilter, levelFilter, maps, search]);
 
-  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, 6);
+  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, pageSize);
 
   async function submitEnrollmentRequest() {
     if (!user || !requestCourse) return;
@@ -677,13 +680,13 @@ export function StudentExploreCoursesModule({
             })}
           </div>
         )}
-        <Pager page={safePage} pageCount={pageCount} onPage={setPage} />
+        <Pager page={safePage} pageCount={pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={filtered.length} />
       </Panel>
 
       {/* My Enrollment Requests Table */}
       {(workspace?.enrollmentRequests ?? []).length > 0 && (
         <Panel title="My Enrollment Requests">
-          <div className="divide-y divide-border">
+          <ReviewList className="divide-y divide-border">
             {(workspace?.enrollmentRequests ?? []).map((req) => (
               <div
                 key={req.id}
@@ -703,7 +706,7 @@ export function StudentExploreCoursesModule({
                 </Badge>
               </div>
             ))}
-          </div>
+          </ReviewList>
         </Panel>
       )}
 
@@ -1060,6 +1063,7 @@ export function StudentCourseMaterialsModule({ data }: { data: StudentDataHandle
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [previewUrl, setPreviewUrl] = useState<{ title: string; url: string } | null>(null);
 
   const filtered = useMemo(() => {
@@ -1074,7 +1078,7 @@ export function StudentCourseMaterialsModule({ data }: { data: StudentDataHandle
     });
   }, [courseFilter, maps.coursesById, search, typeFilter, workspace?.courseMaterials]);
 
-  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, 8);
+  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, pageSize);
 
   return (
     <div className="space-y-6">
@@ -1190,7 +1194,7 @@ export function StudentCourseMaterialsModule({ data }: { data: StudentDataHandle
             })}
           </div>
         )}
-        <Pager page={safePage} pageCount={pageCount} onPage={setPage} />
+        <Pager page={safePage} pageCount={pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={filtered.length} />
       </Panel>
 
       <Dialog open={!!previewUrl} onOpenChange={(open) => !open && setPreviewUrl(null)}>
@@ -1219,6 +1223,7 @@ export function StudentResourcesModule({ data }: { data: StudentDataHandle }) {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1230,7 +1235,7 @@ export function StudentResourcesModule({ data }: { data: StudentDataHandle }) {
     });
   }, [categoryFilter, search, typeFilter, workspace?.resources]);
 
-  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, 8);
+  const { items: rows, pageCount, page: safePage } = paginateRows(filtered, page, pageSize);
 
   return (
     <div className="space-y-6">
@@ -1330,7 +1335,7 @@ export function StudentResourcesModule({ data }: { data: StudentDataHandle }) {
             })}
           </div>
         )}
-        <Pager page={safePage} pageCount={pageCount} onPage={setPage} />
+        <Pager page={safePage} pageCount={pageCount} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} total={filtered.length} />
       </Panel>
     </div>
   );
@@ -1391,7 +1396,7 @@ export function StudentLiveClassesModule({ data }: { data: StudentDataHandle }) 
             icon={Video}
           />
         ) : (
-          <div className="space-y-3">
+          <ReviewList className="space-y-3">
             {sessions.map((lc) => {
               const joinHref = safeHref(lc.meetingUrl);
               const recHref = lc.recordingUrl ? safeHref(lc.recordingUrl) : "";
@@ -1448,7 +1453,7 @@ export function StudentLiveClassesModule({ data }: { data: StudentDataHandle }) 
                 </div>
               );
             })}
-          </div>
+          </ReviewList>
         )}
       </Panel>
 
@@ -1636,7 +1641,7 @@ export function StudentLearningScheduleModule({
             icon={CalendarRange}
           />
         ) : (
-          <div className="divide-y divide-border">
+          <ReviewList className="divide-y divide-border">
             {items.map((item) => (
               <div
                 key={item.id}
@@ -1663,7 +1668,7 @@ export function StudentLearningScheduleModule({
                 </Button>
               </div>
             ))}
-          </div>
+          </ReviewList>
         )}
       </Panel>
     </div>
