@@ -12,9 +12,16 @@ export const Route = createFileRoute("/courses/")({
   head: () => ({
     meta: [
       { title: "Courses — Ezana Academy" },
-      { name: "description", content: "Browse every Ezana Academy course: web development, data science, design, mathematics, business and English." },
+      {
+        name: "description",
+        content:
+          "Browse every Ezana Academy course: web development, data science, design, mathematics, business and English.",
+      },
       { property: "og:title", content: "All courses — Ezana Academy" },
-      { property: "og:description", content: "Every course includes 1 free preview video. Unlock the full course for ETB 218." },
+      {
+        property: "og:description",
+        content: "Every course includes 1 free preview video. Unlock the full course for ETB 218.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -40,7 +47,8 @@ function Courses() {
     return courses.filter(
       (c) =>
         (cat === "all" || c.category?.slug === cat) &&
-        (q.trim() === "" || `${c.title} ${c.short_description}`.toLowerCase().includes(q.toLowerCase())),
+        (q.trim() === "" ||
+          `${c.title} ${c.short_description}`.toLowerCase().includes(q.toLowerCase())),
     );
   }, [coursesRaw, q, cat]);
 
@@ -48,10 +56,14 @@ function Courses() {
     <PublicLayout>
       <PageHero
         eyebrow="Courses"
-        title={<>Find the course that <span className="text-gold-gradient italic">moves you forward.</span></>}
-        subtitle="Every course opens with 1 free preview tutorial video. Unlock the full course with Ezana Pro for ETB 218."
+        title={
+          <>
+            Find the course that <span className="text-gold-gradient">moves you forward.</span>
+          </>
+        }
+        subtitle="Every course opens with 1 free preview tutorial video. Free courses are unlocked for all students, and paid courses unlock with a single one-time payment."
       />
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+      <section className="mx-auto max-w-6xl px-5 py-12 sm:px-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap gap-2">
             {[{ slug: "all", name: "All" }, ...categories].map((c) => (
@@ -59,10 +71,10 @@ function Courses() {
                 key={c.slug}
                 onClick={() => setCat(c.slug)}
                 className={cn(
-                  "rounded-full border px-4 py-2 text-sm font-semibold transition-all",
+                  "cursor-pointer whitespace-nowrap rounded-full px-4 py-2 text-[15px] font-bold transition-all duration-300",
                   cat === c.slug
-                    ? "border-primary bg-primary text-primary-foreground shadow-soft"
-                    : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary",
+                    ? "bg-emerald-gradient -translate-y-0.5 text-white shadow-[0_6px_20px_rgba(80,120,255,0.45)]"
+                    : "border border-white/15 bg-white/[0.05] text-[#cdd4f5] hover:-translate-y-0.5 hover:border-white/30 hover:text-white",
                 )}
               >
                 {c.name}
@@ -70,16 +82,21 @@ function Courses() {
             ))}
           </div>
           <div className="relative w-full md:w-80">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search courses…" className="h-11 rounded-full pl-10" />
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#aab2d8]" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search courses…"
+              className="h-11 rounded-full border-white/15 bg-[#0b1130]/90 pl-10 text-base text-foreground placeholder:text-[#aab2d8]"
+            />
           </div>
         </div>
         {filtered.length === 0 ? (
-          <div className="mt-16 rounded-2xl border border-dashed border-border p-16 text-center text-muted-foreground">
+          <div className="cosmic-card tab-panel-enter mt-14 rounded-2xl p-14 text-center text-lg text-[#aab2d8]">
             No courses match your search.
           </div>
         ) : (
-          <div className="mt-10 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+          <div key={cat} className="tab-panel-enter mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((c, i) => (
               <CourseCard key={c.id} course={c} index={i} />
             ))}

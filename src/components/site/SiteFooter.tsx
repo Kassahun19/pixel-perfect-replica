@@ -7,36 +7,49 @@ import { settingsQuery } from "@/lib/queries";
 export function SiteFooter() {
   const { data: s } = useQuery(settingsQuery);
   return (
-    <footer className="relative mt-24 overflow-hidden bg-deep text-deep-foreground">
-      <div className="pattern-tibeb h-2 w-full opacity-80" />
-      <div className="pattern-dots pointer-events-none absolute inset-0 opacity-40" />
-      <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-4">
+    <footer className="relative mt-20 border-t border-white/12 bg-[#050818]/75 text-[#8f98c2]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:px-6 md:grid-cols-4">
         <div className="md:col-span-2">
-          <Logo light />
-          <p className="mt-5 max-w-md text-sm leading-relaxed text-deep-muted">
+          <Logo />
+          <p className="mt-4 max-w-md text-base leading-relaxed text-[#aab2d8]">
             {s?.description ||
-              "Ezana Academy brings world-class, practical learning to every Ethiopian learner, wherever they are."}
+              "Ezana Academy brings practical, career-ready learning to every Ethiopian learner, wherever they are."}
           </p>
         </div>
         <div>
-          <h4 className="font-display text-lg text-gold">Explore</h4>
-          <ul className="mt-4 space-y-2 text-sm text-deep-muted">
-            <li><Link to="/about" className="hover:text-deep-foreground">About us</Link></li>
-            <li><Link to="/courses" className="hover:text-deep-foreground">All courses</Link></li>
-            <li><Link to="/pro" className="hover:text-deep-foreground">Ezana Pro</Link></li>
-            <li><Link to="/contact" className="hover:text-deep-foreground">Contact</Link></li>
+          <h4 className="font-display text-sm font-extrabold uppercase tracking-[0.18em] text-gold">
+            Explore
+          </h4>
+          <ul className="mt-4 space-y-2.5 text-base text-[#dfe5ff]">
+            <li><Link to="/about" className="transition-colors hover:text-gold">About us</Link></li>
+            <li><Link to="/courses" className="transition-colors hover:text-gold">All courses</Link></li>
+            <li><Link to="/pro" className="transition-colors hover:text-gold">Ezana Pro</Link></li>
+            <li><Link to="/contact" className="transition-colors hover:text-gold">Contact</Link></li>
           </ul>
         </div>
         <div>
-          <h4 className="font-display text-lg text-gold">Reach us</h4>
-          <ul className="mt-4 space-y-3 text-sm text-deep-muted">
-            <li className="flex gap-2"><MapPin className="h-4 w-4 shrink-0 text-gold" />{s?.address || "Addis Ababa, Ethiopia"}</li>
-            <li className="flex gap-2"><Phone className="h-4 w-4 shrink-0 text-gold" />+251915508167</li>
-            <li className="flex gap-2"><Mail className="h-4 w-4 shrink-0 text-gold" />{s?.email || "hello@ezanaacademy.et"}</li>
+          <h4 className="font-display text-sm font-extrabold uppercase tracking-[0.18em] text-gold">
+            Reach us
+          </h4>
+          <ul className="mt-4 space-y-3 text-base text-[#dfe5ff]">
+            <li className="flex items-start gap-2.5">
+              <MapPin className="mt-1 h-4 w-4 shrink-0 text-[#27d7f0]" />
+              <span>{s?.address || "Addis Ababa, Ethiopia"}</span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <Phone className="h-4 w-4 shrink-0 text-[#27d7f0]" />
+              <a href="tel:+251915508167" className="transition-colors hover:text-gold">+251915508167</a>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <Mail className="h-4 w-4 shrink-0 text-[#27d7f0]" />
+              <a href={`mailto:${s?.email || "hello@ezanaacademy.et"}`} className="transition-colors hover:text-gold">
+                {s?.email || "hello@ezanaacademy.et"}
+              </a>
+            </li>
           </ul>
         </div>
       </div>
-      <div className="relative border-t border-deep-foreground/10 py-6 text-center text-xs text-deep-muted">
+      <div className="border-t border-white/10 py-5 text-center text-sm text-[#8f98c2]">
         © {new Date().getFullYear()} {s?.name || "Ezana Academy"}. All rights reserved.
       </div>
     </footer>

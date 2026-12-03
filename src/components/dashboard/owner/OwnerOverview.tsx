@@ -479,7 +479,7 @@ export function OwnerOverview({
               className="flex w-full items-center justify-between rounded-xl border border-border p-3 text-left transition-colors hover:bg-secondary/50"
             >
               <div className="flex items-center gap-3">
-                <CalendarClock className="h-4 w-4 text-emerald-700" />
+                <CalendarClock className="h-4 w-4 text-success" />
                 <div>
                   <p className="text-sm font-semibold">Scheduled Timetable Sessions</p>
                   <p className="text-xs text-muted-foreground tabular-nums">

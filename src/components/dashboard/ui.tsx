@@ -43,33 +43,33 @@ export function StatCard({
   index?: number;
 }) {
   const tones = {
-    emerald: "bg-emerald-gradient text-primary-foreground",
-    gold: "bg-gold-gradient text-gold-foreground",
-    deep: "bg-deep text-deep-foreground",
-    plain: "bg-card text-card-foreground border border-border",
+    emerald: "bg-emerald-gradient text-white",
+    gold: "bg-gold-gradient text-[#1a1200]",
+    deep: "cosmic-card border-white/15 text-white",
+    plain: "cosmic-card text-card-foreground",
   };
   return (
     <div
-      className={cn("lift relative animate-fade-up overflow-hidden rounded-2xl p-5 shadow-soft", tones[tone])}
+      className={cn("lift relative animate-fade-up overflow-hidden rounded-[20px] p-5 shadow-soft", tones[tone])}
       style={{ animationDelay: `${index * 70}ms` }}
     >
       <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-current opacity-10" />
       <div className="flex items-start justify-between">
-        <p className="text-sm font-semibold opacity-80">{label}</p>
-        <Icon className="h-5 w-5 opacity-80" />
+        <p className="text-sm font-bold opacity-85">{label}</p>
+        <Icon className="h-5 w-5 opacity-85" />
       </div>
-      <p className="mt-3 font-display text-3xl font-semibold">{value}</p>
-      {hint && <p className="mt-1 text-xs opacity-70">{hint}</p>}
+      <p className="mt-3 font-display text-3xl font-black tabular-nums">{value}</p>
+      {hint && <p className="mt-1 text-xs opacity-75">{hint}</p>}
     </div>
   );
 }
 
 export function Panel({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-border bg-card p-5 shadow-soft md:p-6", className)}>
+    <section className={cn("cosmic-card rounded-[22px] p-5 md:p-6", className)}>
       {(title || actions) && (
         <div className="mb-4 flex items-center justify-between gap-3">
-          {title && <h2 className="text-xl font-semibold">{title}</h2>}
+          {title && <h2 className="text-xl font-black">{title}</h2>}
           {actions}
         </div>
       )}

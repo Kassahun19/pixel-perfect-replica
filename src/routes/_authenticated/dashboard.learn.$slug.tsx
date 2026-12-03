@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { courseQuery } from "@/lib/queries";
 import { useAuth } from "@/lib/auth";
-import { isFreeLesson, isLessonLocked } from "@/lib/access";
+import { isCourseFree, isFreeLesson, isLessonLocked } from "@/lib/access";
 import { checkCourseUnlockedForUser, subscribeToUserPaymentUnlocks } from "@/lib/payments/unlock";
 import {
   fetchAuthorizedLessonPlaybackUrl,
@@ -59,9 +59,10 @@ function Player() {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery(courseQuery(slug));
   const courseId = data?.course.id;
+  const isFreeCourse = Boolean(data?.course.is_free || isCourseFree(data?.course.price_etb));
   const { data: unlockedFromDb = false } = useQuery({
-    queryKey: ["unlocked", courseId, user?.id, isStaff, hasFreeCourseAccess],
-    enabled: !authLoading && !!courseId && !!user && !hasFreeCourseAccess,
+    queryKey: ["unlocked", courseId, user?.id, isStaff, hasFreeCourseAccess, isFreeCourse],
+    enabled: !authLoading && !!courseId && !!user && !hasFreeCourseAccess && !isFreeCourse,
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnMount: "always",
@@ -72,9 +73,10 @@ function Player() {
         isStaff,
         roles,
         instructorId: data?.course.instructor_id,
+        isFreeCourse,
       }),
   });
-  const unlocked = hasFreeCourseAccess || unlockedFromDb;
+  const unlocked = hasFreeCourseAccess || (Boolean(user) && isFreeCourse) || unlockedFromDb;
 
   useEffect(() => {
     if (!user?.id || !courseId) return;

@@ -1,4 +1,5 @@
 import type { AppRole } from "@/lib/auth";
+import { isCourseFree } from "@/lib/access";
 import { createMockSupabaseClient } from "@/integrations/supabase/mock";
 import { createDefaultRolePermissions, hasModulePermission } from "@/lib/owner/logic";
 import {
@@ -189,6 +190,12 @@ export async function resolveStudentScope(
       paidCourseIds.add(c.id);
     }
   }
+  for (const c of pubCourses ?? []) {
+    const meta = workspace.courseMeta[c.id];
+    if (isCourseFree(meta?.priceEtb, meta?.pricingType)) {
+      paidCourseIds.add(c.id);
+    }
+  }
   for (const l of myParents ?? []) {
     linkedParentIds.add(l.parent_id);
   }
@@ -292,6 +299,7 @@ export function scopeWorkspaceForStudent(
   for (const [cid, meta] of Object.entries(workspace.courseMeta)) {
     courseMeta[cid] = {
       courseId: meta.courseId,
+      pricingType: meta.pricingType,
       priceEtb: meta.priceEtb,
       enrollmentMode: meta.enrollmentMode,
       maxCapacity: meta.maxCapacity,
@@ -387,6 +395,7 @@ export function scopeWorkspaceForStudent(
     classes,
     subjects: workspace.subjects,
     courseMeta,
+    courseOrder: workspace.courseOrder ?? [],
     myStudentMeta,
     enrollmentRequests: workspace.enrollmentRequests.filter((r) => r.studentId === studentId),
     enrollmentMeta,

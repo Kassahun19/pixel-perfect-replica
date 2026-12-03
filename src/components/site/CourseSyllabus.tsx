@@ -30,18 +30,28 @@ type Props = {
   courseSlug: string;
   isSignedIn: boolean;
   unlocked?: boolean;
+  isFreeCourse?: boolean;
 };
 
 const ROW_SIZE_OPTIONS = [8, 10, 15, 25, 0] as const;
 
-export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = false }: Props) {
+export function CourseSyllabus({
+  lessons,
+  courseSlug,
+  isSignedIn,
+  unlocked = false,
+  isFreeCourse = false,
+}: Props) {
   const [query, setQuery] = useState("");
   const [accessFilter, setAccessFilter] = useState<LessonAccessFilter>("all");
   const [sortBy, setSortBy] = useState<LessonSortOption>("order-asc");
   const [rowsPerPage, setRowsPerPage] = useState<number>(10);
   const [page, setPage] = useState<number>(1);
 
-  const freeCount = useMemo(() => lessons.filter((_, i) => isFreeLesson(i)).length, [lessons]);
+  const freeCount = useMemo(
+    () => (isFreeCourse ? lessons.length : lessons.filter((_, i) => isFreeLesson(i)).length),
+    [isFreeCourse, lessons],
+  );
   const proCount = lessons.length - freeCount;
 
   const processed = useMemo(
@@ -81,8 +91,11 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h2 className="text-3xl font-semibold">Course content</h2>
-          <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+          <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-[#27d7f0]">
+            Curriculum
+          </p>
+          <h2 className="mt-1 text-3xl font-black text-white">Course content</h2>
+          <p className="mt-1.5 text-base text-[#aab2d8] tabular-nums">
             {processed.length} of {lessons.length} video{lessons.length === 1 ? "" : "s"}
             <span aria-hidden="true"> · </span>
             {formatMinutesSummary(totalFilteredMinutes)} total
@@ -92,7 +105,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:text-primary/80"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#27d7f0] transition-colors hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset filters
@@ -101,12 +114,12 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
       </div>
 
       {/* Filter & toolbar surface */}
-      <div className="mt-5 space-y-3 rounded-2xl border border-border bg-card p-3.5 shadow-soft sm:p-4">
+      <div className="cosmic-card mt-5 space-y-3 rounded-2xl p-3.5 sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#aab2d8]"
             />
             <input
               type="search"
@@ -114,14 +127,14 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter lessons by title or topic…"
               aria-label="Filter lessons by title or topic"
-              className="h-10 w-full rounded-xl border border-input bg-background pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-10 w-full rounded-xl border border-white/15 bg-[#070b22]/80 pl-9 pr-9 text-base text-foreground placeholder:text-[#aab2d8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear lesson search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#aab2d8] transition-colors hover:bg-white/10 hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -129,14 +142,14 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <label className="flex items-center gap-1.5 text-sm font-medium text-[#aab2d8]">
               <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="sr-only">Sort lessons</span>
               <select
                 aria-label="Sort lessons"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as LessonSortOption)}
-                className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-10 rounded-xl border border-white/15 bg-[#070b22]/80 px-3 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="order-asc">Lesson order (1 → {lessons.length})</option>
                 <option value="order-desc">Reverse ({lessons.length} → 1)</option>
@@ -145,13 +158,13 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
               </select>
             </label>
 
-            <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <label className="flex items-center gap-1.5 text-sm font-medium text-[#aab2d8]">
               <span className="hidden sm:inline">Rows</span>
               <select
                 aria-label="Lessons per page"
                 value={rowsPerPage}
                 onChange={(e) => setRowsPerPage(Number(e.target.value))}
-                className="h-10 rounded-xl border border-input bg-background px-2.5 text-xs font-semibold tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-10 rounded-xl border border-white/15 bg-[#070b22]/80 px-2.5 text-sm font-bold tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {ROW_SIZE_OPTIONS.map((size) => (
                   <option key={size} value={size}>
@@ -164,11 +177,11 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
         </div>
 
         {/* Access filter tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
           <div
             role="tablist"
             aria-label="Filter lessons by access"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-secondary/80 p-1"
+            className="inline-flex flex-wrap items-center gap-1.5"
           >
             {(
               [
@@ -186,10 +199,10 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
                   aria-selected={active}
                   onClick={() => setAccessFilter(tab.id)}
                   className={cn(
-                    "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                    "whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-bold transition-all cursor-pointer",
                     active
-                      ? "bg-card text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
+                      ? "bg-emerald-gradient text-white shadow-[0_6px_18px_rgba(80,120,255,0.45)]"
+                      : "border border-white/12 bg-white/[0.04] text-[#cdd4f5] hover:border-white/25 hover:text-white",
                   )}
                 >
                   {tab.label}
@@ -198,7 +211,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
             })}
           </div>
 
-          <p className="text-xs text-muted-foreground tabular-nums">
+          <p className="text-sm text-[#aab2d8] tabular-nums">
             Showing {showingFrom}–{showingTo} of {processed.length}
           </p>
         </div>
@@ -206,46 +219,47 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
 
       {/* Lesson list */}
       {visibleLessons.length > 0 ? (
-        <ol className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+        <ol className="cosmic-card mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl">
           {visibleLessons.map((l) => {
             const lessonNumber = String(l.originalIndex + 1).padStart(2, "0");
             const durationText = l.duration_minutes > 0 ? formatMinutesSummary(l.duration_minutes) : "< 1 min";
-            const accessible = l.isFree || unlocked;
+            const accessible = isFreeCourse || l.isFree || unlocked;
+            const freeLabel = isFreeCourse || l.isFree;
             const rowBody = (
               <>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-xs font-bold tabular-nums text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.08] font-display text-sm font-black tabular-nums text-[#27d7f0] transition-colors group-hover:bg-emerald-gradient group-hover:text-white">
                   {lessonNumber}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-primary sm:text-[15px]">
+                  <p className="line-clamp-2 text-base font-bold leading-snug text-foreground transition-colors group-hover:text-gold sm:text-[17px]">
                     {l.title}
                   </p>
-                  <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground tabular-nums sm:hidden">
+                  <div className="mt-1 flex items-center gap-2 text-sm text-[#aab2d8] tabular-nums sm:hidden">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       {durationText}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      {l.isFree ? "Free preview" : unlocked ? "Unlocked" : "Ezana Pro"}
+                      {freeLabel ? "Free" : unlocked ? "Unlocked" : "Ezana Pro"}
                     </span>
                   </div>
                 </div>
-                <span className="hidden shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground sm:inline-flex">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden shrink-0 items-center gap-1.5 text-sm font-medium tabular-nums text-[#aab2d8] sm:inline-flex">
+                  <Clock className="h-4 w-4" aria-hidden="true" />
                   {durationText}
                 </span>
                 {accessible ? (
-                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold text-success">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-[#2ee59d]">
                     <PlayCircle className="h-4 w-4" aria-hidden="true" />
                     <span className="hidden sm:inline">
-                      {l.isFree ? "Watch free" : "Unlocked"}
+                      {freeLabel ? "Watch free" : "Unlocked"}
                     </span>
-                    <span className="sm:hidden">{l.isFree ? "Free" : "Watch"}</span>
+                    <span className="sm:hidden">{freeLabel ? "Free" : "Watch"}</span>
                   </span>
                 ) : (
-                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium text-muted-foreground">
-                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-[#aab2d8]">
+                    <Lock className="h-4 w-4 text-gold" aria-hidden="true" />
                     <span className="hidden sm:inline">Pro</span>
                   </span>
                 )}
@@ -260,14 +274,14 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
                       to="/dashboard/learn/$slug"
                       params={{ slug: courseSlug }}
                       search={{ lesson: l.id }}
-                      className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+                      className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
                     >
                       {rowBody}
                     </Link>
                   ) : (
                     <Link
                       to="/register"
-                      className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+                      className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
                     >
                       {rowBody}
                     </Link>
@@ -276,7 +290,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
                   <Link
                     to="/pro"
                     search={{ course: courseSlug }}
-                    className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-secondary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+                    className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
                   >
                     {rowBody}
                   </Link>
@@ -286,9 +300,9 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
           })}
         </ol>
       ) : (
-        <div className="mt-4 rounded-2xl border border-border bg-card p-8 text-center shadow-soft">
-          <p className="font-display text-lg font-semibold text-foreground">No matching lessons</p>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="cosmic-card mt-4 rounded-2xl p-8 text-center">
+          <p className="font-display text-lg font-bold text-white">No matching lessons</p>
+          <p className="mt-1 text-sm text-[#aab2d8]">
             No lessons match your current search or filter settings.
           </p>
           <Button type="button" variant="outline" size="sm" className="mt-4" onClick={resetFilters}>
@@ -301,11 +315,11 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
       {totalPages > 1 && (
         <nav
           aria-label="Course lessons pagination"
-          className="mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-soft sm:flex-row"
+          className="cosmic-card mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:flex-row"
         >
-          <p className="text-xs font-medium text-muted-foreground tabular-nums">
-            Page <span className="font-semibold text-foreground">{safePage}</span> of{" "}
-            <span className="font-semibold text-foreground">{totalPages}</span>
+          <p className="text-xs font-medium text-[#aab2d8] tabular-nums">
+            Page <span className="font-bold text-white">{safePage}</span> of{" "}
+            <span className="font-bold text-white">{totalPages}</span>
             <span aria-hidden="true"> · </span>
             {showingFrom}–{showingTo} of {processed.length}
           </p>
@@ -316,7 +330,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
               onClick={() => setPage(1)}
               disabled={safePage === 1}
               aria-label="First page"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] text-foreground transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-40"
             >
               <ChevronsLeft className="h-4 w-4" />
             </button>
@@ -325,7 +339,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={safePage === 1}
               aria-label="Previous page"
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 text-xs font-bold text-foreground transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Prev</span>
@@ -334,7 +348,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
             <div className="hidden items-center gap-1 sm:flex">
               {pageNumbers.map((item, idx) =>
                 item === "ellipsis" ? (
-                  <span key={`ellipsis-${idx}`} className="px-1.5 text-xs text-muted-foreground">
+                  <span key={`ellipsis-${idx}`} className="px-1.5 text-xs text-[#aab2d8]">
                     …
                   </span>
                 ) : (
@@ -344,10 +358,10 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
                     onClick={() => setPage(item)}
                     aria-current={item === safePage ? "page" : undefined}
                     className={cn(
-                      "inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2.5 text-xs font-semibold tabular-nums transition-colors",
+                      "inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2.5 text-xs font-bold tabular-nums transition-colors",
                       item === safePage
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "border border-transparent text-muted-foreground hover:border-border hover:bg-secondary hover:text-foreground",
+                        ? "bg-emerald-gradient text-white shadow-[0_6px_18px_rgba(59,157,255,0.4)]"
+                        : "border border-transparent text-[#aab2d8] hover:border-white/15 hover:bg-white/[0.06] hover:text-white",
                     )}
                   >
                     {item}
@@ -361,7 +375,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={safePage === totalPages}
               aria-label="Next page"
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 text-xs font-bold text-foreground transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-40"
             >
               <span className="hidden sm:inline">Next</span>
               <ChevronRight className="h-4 w-4" />
@@ -371,7 +385,7 @@ export function CourseSyllabus({ lessons, courseSlug, isSignedIn, unlocked = fal
               onClick={() => setPage(totalPages)}
               disabled={safePage === totalPages}
               aria-label="Last page"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] text-foreground transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-40"
             >
               <ChevronsRight className="h-4 w-4" />
             </button>

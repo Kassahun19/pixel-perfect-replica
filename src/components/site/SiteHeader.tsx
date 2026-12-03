@@ -47,29 +47,30 @@ export function SiteHeader() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 transition-all duration-300 print:hidden",
+        "relative md:sticky top-0 z-50 transition-all duration-300 print:hidden",
         scrolled
-          ? "border-b border-border/70 bg-background/95 shadow-soft backdrop-blur-xl"
-          : "border-b border-border/40 bg-background/95 backdrop-blur-md",
+          ? "border-b border-white/15 bg-[#050818]/88 shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+          : "border-b border-white/12 bg-[#050818]/72 backdrop-blur-xl",
       )}
     >
-      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-6 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-6">
         <Logo />
+
         <nav className="hidden items-center gap-1 md:flex">
           {NAV.map((n) => (
             <Link
               key={n.to}
               to={n.to}
               activeOptions={{ exact: n.to === "/" }}
-              className="relative rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition-colors hover:text-primary data-[status=active]:text-primary"
+              className="group/nav relative whitespace-nowrap rounded-full px-4 py-2 text-[15px] font-bold text-[#cdd4f5] transition-colors hover:text-white data-[status=active]:text-white"
             >
               {({ isActive }) => (
                 <>
                   {n.label}
                   <span
                     className={cn(
-                      "absolute inset-x-4 -bottom-0.5 h-0.5 origin-left rounded-full bg-gold transition-transform duration-300",
-                      isActive ? "scale-x-100" : "scale-x-0",
+                      "absolute inset-x-4 bottom-0.5 h-0.5 origin-left rounded-full bg-gold transition-transform duration-300",
+                      isActive ? "scale-x-100" : "scale-x-0 group-hover/nav:scale-x-75",
                     )}
                   />
                 </>
@@ -77,16 +78,17 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="hidden items-center gap-2 md:flex">
+
+        <div className="hidden items-center gap-2.5 md:flex">
           {user ? (
             <>
-              <Button asChild variant="ghost">
+              <Button asChild variant="outlineLight" size="sm" className="rounded-full px-4">
                 <Link to="/dashboard">
                   <LayoutDashboard /> Dashboard
                 </Link>
               </Button>
               <DropdownMenu>
-                <DropdownMenuTrigger className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-gradient text-sm font-bold text-primary-foreground ring-2 ring-gold/50">
+                <DropdownMenuTrigger className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-emerald-gradient text-sm font-bold text-white ring-2 ring-gold/60 transition-transform hover:scale-105">
                   {initials(profile)}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
@@ -105,54 +107,56 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <Button asChild variant="ghost" className="font-semibold">
+              <Button asChild variant="ghost" className="text-[15px] font-bold text-[#cdd4f5] hover:text-white">
                 <Link to="/login">Login</Link>
               </Button>
-              <Button asChild variant="emerald" className="rounded-full px-6">
+              <Button asChild variant="hero" size="sm" className="h-10 rounded-full px-5 text-[15px] shadow-[0_6px_18px_rgba(255,170,0,0.35)]">
                 <Link to="/register">Get started</Link>
               </Button>
             </>
           )}
         </div>
+
         <button
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-border md:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-foreground md:hidden"
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? "Close menu" : "Open menu"}
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
+
       {open && (
-        <div className="animate-fade-up border-t border-border bg-background px-4 pb-6 pt-2 md:hidden">
-          <nav className="flex flex-col">
+        <div className="animate-fade-up border-t border-white/12 bg-[#070b24]/95 px-5 pb-6 pt-3 backdrop-blur-xl md:hidden">
+          <nav className="flex flex-col gap-1">
             {NAV.map((n) => (
               <Link
                 key={n.to}
                 to={n.to}
                 onClick={() => setOpen(false)}
                 activeOptions={{ exact: n.to === "/" }}
-                className="rounded-lg px-3 py-3 font-semibold text-foreground/80 data-[status=active]:bg-secondary data-[status=active]:text-primary"
+                className="rounded-xl px-3 py-3 text-base font-bold text-[#cdd4f5] transition-colors data-[status=active]:bg-white/10 data-[status=active]:text-gold"
               >
                 {n.label}
               </Link>
             ))}
           </nav>
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
             {user ? (
               <>
-                <Button asChild variant="emerald" onClick={() => setOpen(false)}>
+                <Button asChild variant="hero" size="sm" className="h-10 rounded-full" onClick={() => setOpen(false)}>
                   <Link to="/dashboard">Dashboard</Link>
                 </Button>
-                <Button variant="outline" onClick={signOut}>
+                <Button variant="outline" size="sm" className="h-10 rounded-full" onClick={signOut}>
                   Log out
                 </Button>
               </>
             ) : (
               <>
-                <Button asChild variant="outline" onClick={() => setOpen(false)}>
+                <Button asChild variant="outline" size="sm" className="h-10 rounded-full" onClick={() => setOpen(false)}>
                   <Link to="/login">Login</Link>
                 </Button>
-                <Button asChild variant="emerald" onClick={() => setOpen(false)}>
+                <Button asChild variant="hero" size="sm" className="h-10 rounded-full" onClick={() => setOpen(false)}>
                   <Link to="/register">Get started</Link>
                 </Button>
               </>

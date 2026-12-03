@@ -4,7 +4,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { FREE_LESSON_LIMIT } from "@/lib/access";
+import { FREE_LESSON_LIMIT, isCourseFree } from "@/lib/access";
 import type { AppRole } from "@/lib/auth";
 import { createMockSupabaseClient } from "@/integrations/supabase/mock";
 import { hasModulePermission } from "@/lib/owner/logic";
@@ -835,7 +835,12 @@ export async function authorizeAndResolvePlaybackUrl(
       lessonIndex = Math.max(0, meta.position - 1);
     }
 
+    const ws = getOwnerWorkspaceState();
+    const courseMeta = ws.courseMeta[resolvedCourseId];
+    const isFreeCourse = isCourseFree(courseMeta?.priceEtb, courseMeta?.pricingType);
+
     const freePreviewAllowed =
+      isFreeCourse ||
       meta?.isFreePreview === true ||
       (meta?.isFreePreview !== false && lessonIndex >= 0 && lessonIndex < FREE_LESSON_LIMIT);
 
@@ -848,7 +853,6 @@ export async function authorizeAndResolvePlaybackUrl(
         .eq("status", "approved")
         .limit(1);
 
-      const ws = getOwnerWorkspaceState();
       const wsUnlocked = ws.enrollmentRequests.some(
         (er) =>
           er.studentId === auth.userId &&

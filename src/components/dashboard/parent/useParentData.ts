@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { displayName, useAuth, type AppRole } from "@/lib/auth";
+import { sortCoursesByOrder } from "@/lib/access";
 import { RECEIPT_BUCKET } from "@/lib/payment-info";
 import { createDefaultRolePermissions, hasModulePermission } from "@/lib/owner/logic";
 import type {
@@ -252,7 +253,7 @@ export function useParentWorkspace(activeRoles: AppRole[]) {
     },
   });
 
-  const db = useMemo<ParentSupabaseData>(
+  const rawDb = useMemo<ParentSupabaseData>(
     () =>
       dbQuery.data ?? {
         parentLinks: [],
@@ -270,6 +271,14 @@ export function useParentWorkspace(activeRoles: AppRole[]) {
   );
 
   const workspace = workspaceQuery.data;
+
+  const db = useMemo<ParentSupabaseData>(
+    () => ({
+      ...rawDb,
+      courses: sortCoursesByOrder(rawDb.courses, workspace?.courseOrder),
+    }),
+    [rawDb, workspace?.courseOrder],
+  );
 
   const linkedChildIds = useMemo(() => {
     const set = new Set<string>();

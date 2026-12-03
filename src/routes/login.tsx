@@ -84,23 +84,23 @@ function Login() {
     <AuthShell title="Welcome back" subtitle="Log in to continue your learning journey.">
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" placeholder="you@example.com" />
+          <Label htmlFor="email" className="text-[15px]">Email</Label>
+          <Input id="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 text-base" placeholder="you@example.com" />
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
-            <button type="button" onClick={() => { setResetEmail(email); setForgotOpen(true); }} className="text-xs font-semibold text-primary hover:underline">
+            <Label htmlFor="password" className="text-[15px]">Password</Label>
+            <button type="button" onClick={() => { setResetEmail(email); setForgotOpen(true); }} className="text-sm font-semibold text-primary hover:underline">
               Forgot password?
             </button>
           </div>
-          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
+          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 text-base" />
         </div>
         <Button type="submit" variant="emerald" size="lg" className="w-full" disabled={busy}>
           {busy && <Loader2 className="animate-spin" />} Login
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mt-6 text-center text-base text-muted-foreground">
         New to Ezana Academy?{" "}
         <Link to="/register" className="font-semibold text-primary hover:underline">Get started</Link>
       </p>

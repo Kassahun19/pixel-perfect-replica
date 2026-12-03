@@ -169,6 +169,7 @@ export interface SubjectRecord {
 
 export interface CourseExtensionMeta {
   courseId: string;
+  pricingType?: "free" | "paid";
   priceEtb: number;
   enrollmentMode: "open" | "approval" | "closed";
   maxCapacity: number | null;
@@ -717,6 +718,7 @@ export interface OwnerWorkspaceState {
   instructorMeta: Record<string, InstructorRecordMeta>;
   subjects: SubjectRecord[];
   courseMeta: Record<string, CourseExtensionMeta>;
+  courseOrder?: string[];
   timetables: TimetableSlot[];
   attendance: AttendanceRecord[];
   attendanceDisputes: AttendanceDispute[];

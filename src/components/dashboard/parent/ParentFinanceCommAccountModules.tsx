@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { displayName, useAuth } from "@/lib/auth";
-import { formatETB, PRO_PRICE_ETB } from "@/lib/access";
+import { formatETB, isCourseFree, resolveCoursePriceEtb } from "@/lib/access";
 import {
   ACCOUNT_HOLDER,
   MAX_RECEIPT_MB,
@@ -223,9 +223,11 @@ export function ParentMakePaymentModule({
   const feeMatch = (ws?.feePlans ?? []).find(
     (f) => f.studentId === effectiveChildId && f.courseId === activeCourseId,
   );
+  const courseMeta = ws?.courseMeta[activeCourseId];
+  const isFreeSelected = !feeMatch && isCourseFree(courseMeta?.priceEtb, courseMeta?.pricingType);
   const payableAmount = feeMatch
     ? Math.max(1, feeMatch.amount - feeMatch.discount - feeMatch.paidAmount)
-    : PRO_PRICE_ETB;
+    : resolveCoursePriceEtb(courseMeta?.priceEtb, courseMeta?.pricingType);
 
   async function submitPayment(e: React.FormEvent) {
     e.preventDefault();
@@ -236,6 +238,10 @@ export function ParentMakePaymentModule({
     }
     if (!activeCourseId) {
       toast.error("Choose a course or fee item.");
+      return;
+    }
+    if (isFreeSelected) {
+      toast.error("This course is Free (ETB 0) — no payment is required.");
       return;
     }
     const cleanRef = reference.trim();
@@ -276,7 +282,7 @@ export function ParentMakePaymentModule({
         ]
           .filter(Boolean)
           .join(" · "),
-        amount: PRO_PRICE_ETB,
+        amount: payableAmount,
         receipt_path: uploadedPath,
       });
 
@@ -405,7 +411,7 @@ export function ParentMakePaymentModule({
                   <Label htmlFor="p-pay-amount">Payable Fee</Label>
                   <Input
                     id="p-pay-amount"
-                    value={formatETB(payableAmount)}
+                    value={isFreeSelected ? "Free (ETB 0)" : formatETB(payableAmount)}
                     readOnly
                     className="mt-1 bg-secondary/40 font-semibold tabular-nums"
                   />
@@ -450,8 +456,12 @@ export function ParentMakePaymentModule({
                 />
               </div>
 
-              <Button type="submit" variant="emerald" disabled={submitting}>
-                {submitting ? "Submitting Payment…" : "Submit Payment for Verification"}
+              <Button type="submit" variant="emerald" disabled={submitting || isFreeSelected}>
+                {submitting
+                  ? "Submitting Payment…"
+                  : isFreeSelected
+                    ? "Free Course (No Payment Required)"
+                    : `Submit Payment for Verification (${formatETB(payableAmount)})`}
               </Button>
             </form>
           </Panel>

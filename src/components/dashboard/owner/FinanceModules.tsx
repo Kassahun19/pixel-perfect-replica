@@ -207,11 +207,11 @@ export function FeesPaymentsModule({ data }: { data: OwnerDataHandle }) {
                         <TableCell className="text-xs tabular-nums">
                           <p className="font-semibold">{formatETB(fee.amount)}</p>
                           {fee.discount > 0 && (
-                            <p className="text-emerald-700">-{formatETB(fee.discount)} discount</p>
+                            <p className="text-success">-{formatETB(fee.discount)} discount</p>
                           )}
                         </TableCell>
                         <TableCell className="text-xs tabular-nums">
-                          <p className="font-medium text-emerald-700">
+                          <p className="font-medium text-success">
                             Paid: {formatETB(fee.paidAmount)}
                           </p>
                           <p className="font-semibold">Balance: {formatETB(balance)}</p>

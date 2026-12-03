@@ -100,32 +100,32 @@ function Register() {
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label htmlFor="first_name">First name</Label>
-            <Input id="first_name" value={form.first_name} onChange={set("first_name")} className="h-11" autoComplete="given-name" />
+            <Label htmlFor="first_name" className="text-[15px]">First name</Label>
+            <Input id="first_name" value={form.first_name} onChange={set("first_name")} className="h-11 text-base" autoComplete="given-name" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="last_name">Last name</Label>
-            <Input id="last_name" value={form.last_name} onChange={set("last_name")} className="h-11" autoComplete="family-name" />
+            <Label htmlFor="last_name" className="text-[15px]">Last name</Label>
+            <Input id="last_name" value={form.last_name} onChange={set("last_name")} className="h-11 text-base" autoComplete="family-name" />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={form.email} onChange={set("email")} className="h-11" autoComplete="email" />
+          <Label htmlFor="email" className="text-[15px]">Email</Label>
+          <Input id="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={form.email} onChange={set("email")} className="h-11 text-base" autoComplete="email" />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
-          <PasswordInput id="password" value={form.password} onChange={set("password")} className="h-11" autoComplete="new-password" />
-          <p className="text-xs text-muted-foreground">At least 8 characters, with a letter and a number.</p>
+          <Label htmlFor="password" className="text-[15px]">Password</Label>
+          <PasswordInput id="password" value={form.password} onChange={set("password")} className="h-11 text-base" autoComplete="new-password" />
+          <p className="text-sm text-muted-foreground">At least 8 characters, with a letter and a number.</p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirm">Confirm password</Label>
-          <PasswordInput id="confirm" value={form.confirm} onChange={set("confirm")} className="h-11" autoComplete="new-password" />
+          <Label htmlFor="confirm" className="text-[15px]">Confirm password</Label>
+          <PasswordInput id="confirm" value={form.confirm} onChange={set("confirm")} className="h-11 text-base" autoComplete="new-password" />
         </div>
         <Button type="submit" variant="emerald" size="lg" className="w-full" disabled={busy}>
           {busy && <Loader2 className="animate-spin" />} Create account
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mt-6 text-center text-base text-muted-foreground">
         Already have an account? <Link to="/login" className="font-semibold text-primary hover:underline">Login</Link>
       </p>
     </AuthShell>

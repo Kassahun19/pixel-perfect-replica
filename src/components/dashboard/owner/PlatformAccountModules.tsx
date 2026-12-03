@@ -1470,7 +1470,7 @@ export function ChangePasswordModule() {
                   <span
                     key={step}
                     className={`h-1.5 flex-1 rounded-full ${
-                      strengthScore >= step ? "bg-emerald-600" : "bg-secondary"
+                      strengthScore >= step ? "bg-success" : "bg-secondary"
                     }`}
                   />
                 ))}

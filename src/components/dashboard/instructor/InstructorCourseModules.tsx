@@ -9,6 +9,7 @@ import {
   Eye,
   FileText,
   FolderKanban,
+  GripVertical,
   Loader2,
   Megaphone,
   Pencil,
@@ -25,6 +26,13 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { displayName, useAuth } from "@/lib/auth";
+import {
+  PRO_PRICE_ETB,
+  formatETB,
+  isCourseFree,
+  resolveCoursePriceEtb,
+  sortCoursesByOrder,
+} from "@/lib/access";
 import { courseCoverUrl, fallbackCourseToken } from "@/lib/course-image";
 import { logAudit } from "@/lib/csv";
 import { downloadExcelXls } from "@/lib/export";
@@ -150,6 +158,8 @@ export function InstructorCoursesModule({
     duration_hours: "0",
     status: "draft" as CourseRow["status"],
     category_id: "",
+    pricingType: "paid" as "free" | "paid",
+    priceEtb: String(PRO_PRICE_ETB),
     maxCapacity: "",
     coverFile: null as File | null,
     generatedCoverFile: null as File | null,
@@ -163,8 +173,13 @@ export function InstructorCoursesModule({
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [loadingYt, setLoadingYt] = useState(false);
   const [syncingYt, setSyncingYt] = useState(false);
+  const [optimisticOrder, setOptimisticOrder] = useState<string[] | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
 
   const canApprovePublish = can("courses", "approve");
+  const canReorder = can("courses", "edit") && !reordering;
 
   useEffect(() => {
     if (mode === "create") {
@@ -173,15 +188,20 @@ export function InstructorCoursesModule({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
+  const orderedCourses = useMemo(
+    () => sortCoursesByOrder(db.courses, optimisticOrder ?? workspace?.courseOrder),
+    [db.courses, optimisticOrder, workspace?.courseOrder],
+  );
+
   const filtered = useMemo(() => {
-    return db.courses.filter((c) => {
+    return orderedCourses.filter((c) => {
       if (statusFilter !== "all" && c.status !== statusFilter) return false;
       if (!search.trim()) return true;
       return `${c.title} ${c.short_description} ${c.level}`
         .toLowerCase()
         .includes(search.trim().toLowerCase());
     });
-  }, [db.courses, search, statusFilter]);
+  }, [orderedCourses, search, statusFilter]);
 
   const paged = useMemo(() => paginateRows(filtered, page, pageSize), [filtered, page, pageSize]);
 
@@ -219,6 +239,13 @@ export function InstructorCoursesModule({
           globalPlaylist)
       : globalPlaylist;
 
+    const initialPricingType: "free" | "paid" =
+      meta && isCourseFree(meta.priceEtb, meta.pricingType) ? "free" : "paid";
+    const initialPriceEtb =
+      initialPricingType === "free"
+        ? "0"
+        : String(resolveCoursePriceEtb(meta?.priceEtb, "paid"));
+
     setForm({
       title: course?.title ?? "",
       slug: course?.slug ?? "",
@@ -230,6 +257,8 @@ export function InstructorCoursesModule({
       duration_hours: String(course?.duration_hours ?? 0),
       status: course?.status ?? "draft",
       category_id: course?.category_id ?? db.categories[0]?.id ?? "",
+      pricingType: initialPricingType,
+      priceEtb: initialPriceEtb,
       maxCapacity: meta?.maxCapacity ? String(meta.maxCapacity) : "",
       coverFile: null,
       generatedCoverFile: null,
@@ -429,6 +458,11 @@ export function InstructorCoursesModule({
   async function saveCourse(e: React.FormEvent) {
     e.preventDefault();
     if (!user || !form.title.trim()) return;
+    const numericPrice = Math.round(Number(form.priceEtb));
+    if (form.pricingType === "paid" && (!Number.isFinite(numericPrice) || numericPrice <= 0)) {
+      toast.error("Enter a valid custom price greater than ETB 0 for paid courses.");
+      return;
+    }
     setBusy(true);
     try {
       let imageUrl = form.image_url.trim() || null;
@@ -504,7 +538,8 @@ export function InstructorCoursesModule({
           type: "upsert_course_meta",
           payload: {
             courseId: savedId,
-            priceEtb: existingMeta?.priceEtb ?? 218,
+            pricingType: form.pricingType,
+            priceEtb: form.pricingType === "free" ? 0 : numericPrice,
             enrollmentMode: existingMeta?.enrollmentMode ?? "open",
             maxCapacity: form.maxCapacity ? Number(form.maxCapacity) : null,
             classSectionId: existingMeta?.classSectionId ?? null,
@@ -613,6 +648,38 @@ export function InstructorCoursesModule({
     }
   }
 
+  async function handleCourseDrop(targetCourseId: string, sourceCourseId?: string) {
+    const draggedId = sourceCourseId || draggingId;
+    setDraggingId(null);
+    setDragOverId(null);
+    if (!canReorder || !draggedId || draggedId === targetCourseId) return;
+
+    const currentIds = orderedCourses.map((c) => c.id);
+    const fromIdx = currentIds.indexOf(draggedId);
+    const toIdx = currentIds.indexOf(targetCourseId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+
+    const nextIds = [...currentIds];
+    const [moved] = nextIds.splice(fromIdx, 1);
+    if (!moved) return;
+    nextIds.splice(toIdx, 0, moved);
+
+    setOptimisticOrder(nextIds);
+    setReordering(true);
+    try {
+      await mutateWorkspace(
+        { type: "reorder_courses", orderedCourseIds: nextIds },
+        "Course order updated",
+      );
+      await refreshAll();
+      setOptimisticOrder(null);
+    } catch {
+      setOptimisticOrder(null);
+    } finally {
+      setReordering(false);
+    }
+  }
+
   function exportMyCourses() {
     downloadExcelXls(
       "ezana-instructor-courses",
@@ -708,8 +775,17 @@ export function InstructorCoursesModule({
       >
         {paged.items.length > 0 ? (
           <>
+            {canReorder && orderedCourses.length > 1 && (
+              <p className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <GripVertical className="h-3.5 w-3.5" />
+                Drag and drop course cards horizontally or vertically to reorder your courses.
+              </p>
+            )}
             <div className="grid gap-4 md:grid-cols-2">
               {paged.items.map((course) => {
+                const meta = workspace?.courseMeta[course.id];
+                const freeCourse = isCourseFree(meta?.priceEtb, meta?.pricingType);
+                const priceEtb = resolveCoursePriceEtb(meta?.priceEtb, meta?.pricingType);
                 const lessons = maps.lessonsByCourse.get(course.id) ?? [];
                 const totalMinutes = lessons.reduce(
                   (sum, l) => sum + Math.max(0, Number(l.duration_minutes ?? 0)),
@@ -727,10 +803,43 @@ export function InstructorCoursesModule({
                         ),
                       )
                     : 0;
+                const isDragging = draggingId === course.id;
+                const isDragTarget = dragOverId === course.id && draggingId !== course.id;
                 return (
                   <div
                     key={course.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4"
+                    draggable={canReorder}
+                    onDragStart={(e) => {
+                      if (!canReorder) return;
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", course.id);
+                      setDraggingId(course.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!canReorder) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (dragOverId !== course.id) setDragOverId(course.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverId === course.id) setDragOverId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const transferId = e.dataTransfer.getData("text/plain");
+                      void handleCourseDrop(course.id, transferId || undefined);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingId(null);
+                      setDragOverId(null);
+                    }}
+                    className={`flex flex-col justify-between gap-4 rounded-2xl border bg-card p-4 transition-all ${
+                      isDragging
+                        ? "border-primary/50 opacity-60 ring-2 ring-primary/30"
+                        : isDragTarget
+                          ? "border-gold ring-2 ring-gold"
+                          : "border-border"
+                    }`}
                   >
                     <div className="flex items-start gap-3">
                       <CourseThumbnail
@@ -741,6 +850,15 @@ export function InstructorCoursesModule({
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
+                          {canReorder && (
+                            <span
+                              title="Drag to reorder course"
+                              aria-label={`Drag ${course.title} to reorder`}
+                              className="inline-flex shrink-0 cursor-grab items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
+                            >
+                              <GripVertical className="h-4 w-4" />
+                            </span>
+                          )}
                           <h3 className="truncate font-display text-base font-semibold">
                             {course.title}
                           </h3>
@@ -751,7 +869,8 @@ export function InstructorCoursesModule({
                         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                           {course.short_description}
                         </p>
-                        <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+                        <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-muted-foreground tabular-nums">
+                          <span>{freeCourse ? "Free (ETB 0)" : formatETB(priceEtb)}</span>
                           <span>
                             {lessons.length} lessons ·{" "}
                             {formatCourseDuration(totalMinutes, course.duration_hours)}
@@ -890,6 +1009,51 @@ export function InstructorCoursesModule({
                   {canApprovePublish && <option value="published">Published</option>}
                   <option value="archived">Archived</option>
                 </select>
+              </label>
+            </div>
+
+            <div className="grid gap-3 rounded-xl border border-border bg-secondary/20 p-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-sm font-medium">
+                Course Pricing
+                <select
+                  aria-label="Course pricing option"
+                  value={form.pricingType}
+                  onChange={(e) => {
+                    const nextType = e.target.value as "free" | "paid";
+                    setForm((f) => ({
+                      ...f,
+                      pricingType: nextType,
+                      priceEtb:
+                        nextType === "free"
+                          ? "0"
+                          : Number(f.priceEtb) > 0
+                            ? f.priceEtb
+                            : String(PRO_PRICE_ETB),
+                    }));
+                  }}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="paid">Paid (Custom ETB)</option>
+                  <option value="free">Free (ETB 0)</option>
+                </select>
+              </label>
+              <label className="block space-y-1 text-sm font-medium">
+                Price (ETB)
+                <Input
+                  type="number"
+                  min={form.pricingType === "free" ? "0" : "1"}
+                  step="1"
+                  required={form.pricingType === "paid"}
+                  disabled={form.pricingType === "free"}
+                  value={form.pricingType === "free" ? "0" : form.priceEtb}
+                  onChange={(e) => setForm((f) => ({ ...f, priceEtb: e.target.value }))}
+                  placeholder="Enter custom amount in ETB"
+                />
+                <span className="block text-[11px] font-normal text-muted-foreground">
+                  {form.pricingType === "free"
+                    ? "Automatically set to ETB 0 · Accessible to all registered students without payment or approval."
+                    : "Enter any custom price in ETB for student enrollment."}
+                </span>
               </label>
             </div>
 

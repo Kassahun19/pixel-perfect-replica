@@ -3,6 +3,11 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { createMockSupabaseClient, warnMockOnce } from "@/integrations/supabase/mock";
+import {
+  isCourseFree,
+  resolveCoursePriceEtb,
+  sortCoursesByOrder,
+} from "@/lib/access";
 import { replaceChannelBranding } from "@/lib/youtube";
 import { filterRelevantLessons } from "@/lib/lessonRelevance";
 
@@ -40,6 +45,8 @@ export type PublicCourse = {
   objectives: string[];
   category: { name: string; slug: string } | null;
   lesson_count: number;
+  price_etb?: number;
+  is_free?: boolean;
 };
 
 export const listPublicCourses = createServerFn({ method: "GET" }).handler(async () => {
@@ -53,8 +60,10 @@ export const listPublicCourses = createServerFn({ method: "GET" }).handler(async
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
   const { listVideoMetadataForCourse } = await import("@/lib/course-videos/store.server");
+  const { getOwnerWorkspaceState } = await import("@/lib/owner/store.server");
+  const workspace = getOwnerWorkspaceState();
 
-  return (data ?? []).map((c) => {
+  const mapped = (data ?? []).map((c) => {
     const lessonRows = Array.isArray(c.lessons)
       ? (c.lessons as unknown as Array<{ id: string; duration_minutes?: number | null }>)
       : [];
@@ -72,6 +81,9 @@ export const listPublicCourses = createServerFn({ method: "GET" }).handler(async
     const computedMinutes = totalSeconds > 0 ? Math.max(1, Math.round(totalSeconds / 60)) : 0;
     const total_minutes =
       computedMinutes > 0 ? computedMinutes : c.duration_hours > 0 ? c.duration_hours * 60 : 0;
+    const extMeta = workspace.courseMeta[c.id];
+    const is_free = isCourseFree(extMeta?.priceEtb, extMeta?.pricingType);
+    const price_etb = resolveCoursePriceEtb(extMeta?.priceEtb, extMeta?.pricingType);
 
     return {
       id: c.id,
@@ -86,8 +98,12 @@ export const listPublicCourses = createServerFn({ method: "GET" }).handler(async
       objectives: c.objectives,
       category: c.categories ? { name: c.categories.name, slug: c.categories.slug } : null,
       lesson_count: visibleLessons.length,
+      price_etb,
+      is_free,
     };
   }) as PublicCourse[];
+
+  return sortCoursesByOrder(mapped, workspace.courseOrder);
 });
 
 export const getPublicCourse = createServerFn({ method: "GET" })
@@ -146,10 +162,17 @@ export const getPublicCourse = createServerFn({ method: "GET" })
     const visibleIds = new Set(filteredLessons.map((lesson) => lesson.id));
     const resolvedLessons = fetchedLessons.filter((lesson) => visibleIds.has(lesson.id));
 
+    const { getOwnerWorkspaceState } = await import("@/lib/owner/store.server");
+    const extMeta = getOwnerWorkspaceState().courseMeta[c.id];
+    const is_free = isCourseFree(extMeta?.priceEtb, extMeta?.pricingType);
+    const price_etb = resolveCoursePriceEtb(extMeta?.priceEtb, extMeta?.pricingType);
+
     return {
       course: {
         ...c,
         category: c.categories ? { name: c.categories.name, slug: c.categories.slug } : null,
+        price_etb,
+        is_free,
       },
       lessons: resolvedLessons,
     };

@@ -58,11 +58,17 @@ export async function checkCourseUnlockedForUser(
     isStaff?: boolean | undefined;
     roles?: readonly string[] | undefined;
     instructorId?: string | null | undefined;
+    isFreeCourse?: boolean | undefined;
   },
 ): Promise<boolean> {
-  const { courseId, userId, isStaff, roles: providedRoles, instructorId } = params;
+  const { courseId, userId, isStaff, roles: providedRoles, instructorId, isFreeCourse } = params;
   if (!courseId || !userId) return false;
-  if (isStaff || hasFreeCreatorAccess(providedRoles) || (instructorId && instructorId === userId)) {
+  if (
+    isFreeCourse ||
+    isStaff ||
+    hasFreeCreatorAccess(providedRoles) ||
+    (instructorId && instructorId === userId)
+  ) {
     return true;
   }
 

@@ -1084,7 +1084,7 @@ export function ParentAssignmentsExamsModule({ data }: { data: ParentDataHandle 
                       </p>
                     )}
                     {sub?.score !== null && sub?.score !== undefined && (
-                      <p className="mt-1.5 font-mono text-xs font-semibold text-emerald-700 tabular-nums">
+                      <p className="mt-1.5 font-mono text-xs font-semibold text-success tabular-nums">
                         Score: {sub.score}/{a.maxScore}
                       </p>
                     )}

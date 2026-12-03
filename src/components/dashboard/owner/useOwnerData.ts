@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type AppRole } from "@/lib/auth";
+import { sortCoursesByOrder } from "@/lib/access";
 import { createDefaultRolePermissions, hasModulePermission } from "@/lib/owner/logic";
 import type {
   AcademySettingsRow,
@@ -298,23 +299,29 @@ export function useOwnerWorkspace(activeRoles: AppRole[]) {
     [refreshAll],
   );
 
-  const db = dbQuery.data ?? {
-    profiles: [],
-    roles: [],
-    courses: [],
-    categories: [],
-    lessons: [],
-    enrollments: [],
-    progress: [],
-    payments: [],
-    parentLinks: [],
-    announcements: [],
-    messages: [],
-    audit: [],
-    settings: null,
-  };
-
   const workspace = workspaceQuery.data;
+
+  const db = useMemo(() => {
+    const rawDb = dbQuery.data ?? {
+      profiles: [],
+      roles: [],
+      courses: [],
+      categories: [],
+      lessons: [],
+      enrollments: [],
+      progress: [],
+      payments: [],
+      parentLinks: [],
+      announcements: [],
+      messages: [],
+      audit: [],
+      settings: null,
+    };
+    return {
+      ...rawDb,
+      courses: sortCoursesByOrder(rawDb.courses, workspace?.courseOrder),
+    };
+  }, [dbQuery.data, workspace?.courseOrder]);
 
   const maps = useMemo(() => {
     const profilesById = new Map(db.profiles.map((p) => [p.id, p]));

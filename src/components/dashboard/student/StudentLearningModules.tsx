@@ -21,7 +21,14 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { displayName, useAuth } from "@/lib/auth";
-import { formatETB, FREE_LESSON_LIMIT, isFreeLesson, isLessonLocked } from "@/lib/access";
+import {
+  formatETB,
+  FREE_LESSON_LIMIT,
+  isCourseFree,
+  isFreeLesson,
+  isLessonLocked,
+  resolveCoursePriceEtb,
+} from "@/lib/access";
 import { paginateRows } from "@/lib/owner/logic";
 import type { CourseRow, LessonRow } from "@/lib/owner/types";
 import { formatCourseDuration } from "@/lib/syllabus";
@@ -571,9 +578,13 @@ export function StudentExploreCoursesModule({
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {rows.map((course) => {
-              const enrolled =
-                maps.enrolledCourseIdSet.has(course.id) || maps.paidCourseIdSet.has(course.id);
               const meta = workspace?.courseMeta[course.id];
+              const freeCourse = isCourseFree(meta?.priceEtb, meta?.pricingType);
+              const priceEtb = resolveCoursePriceEtb(meta?.priceEtb, meta?.pricingType);
+              const enrolled =
+                freeCourse ||
+                maps.enrolledCourseIdSet.has(course.id) ||
+                maps.paidCourseIdSet.has(course.id);
               const enrollmentMode = meta?.enrollmentMode ?? "open";
               const count = workspace?.courseEnrollmentCounts[course.id] ?? 0;
               const isFull =
@@ -610,7 +621,7 @@ export function StudentExploreCoursesModule({
                         </h3>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {instructor ? displayName(instructor) : "Ezana Faculty"} ·{" "}
-                          {formatETB(meta?.priceEtb ?? 218)}
+                          {freeCourse ? "Free (ETB 0)" : formatETB(priceEtb)}
                         </p>
                       </div>
                     </div>
@@ -621,13 +632,15 @@ export function StudentExploreCoursesModule({
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      {enrollmentMode === "closed"
-                        ? "Enrollment closed"
-                        : isFull
-                          ? `Class full (${count}/${meta?.maxCapacity})`
-                          : enrollmentMode === "approval"
-                            ? "Approval required"
-                            : "Open enrollment"}
+                      {freeCourse
+                        ? "Free course · Open to all students"
+                        : enrollmentMode === "closed"
+                          ? "Enrollment closed"
+                          : isFull
+                            ? `Class full (${count}/${meta?.maxCapacity})`
+                            : enrollmentMode === "approval"
+                              ? "Approval required"
+                              : "Open enrollment"}
                     </span>
 
                     {enrolled ? (

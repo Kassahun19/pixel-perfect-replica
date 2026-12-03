@@ -92,6 +92,7 @@ export interface ScopedInstructorWorkspace {
   classes: ClassSection[];
   subjects: SubjectRecord[];
   courseMeta: Record<string, CourseExtensionMeta>;
+  courseOrder?: string[];
   studentMeta: Record<string, StudentRecordMeta>;
   myInstructorMeta: InstructorRecordMeta;
   enrollmentMeta: Record<string, EnrollmentMeta>;

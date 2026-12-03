@@ -100,6 +100,7 @@ export interface ScopedParentWorkspace {
   classes: ClassSection[];
   subjects: SubjectRecord[];
   courseMeta: Record<string, ParentCoursePublicMeta>;
+  courseOrder?: string[];
   studentMetaByChild: Record<string, StudentRecordMeta>;
   enrollmentRequests: EnrollmentRequest[];
   enrollmentMeta: Record<string, EnrollmentMeta>;

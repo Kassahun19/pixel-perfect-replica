@@ -371,7 +371,7 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="border-emerald-600 text-emerald-800 hover:bg-emerald-50"
+                className="border-primary/50 text-primary hover:bg-primary/15"
                 onClick={() => {
                   setAiExamConfig((c) => ({
                     ...c,
@@ -380,7 +380,7 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
                   setAiExamOpen(true);
                 }}
               >
-                <Sparkles className="h-4 w-4 mr-1.5 text-emerald-600" /> AI Generate Exam
+                <Sparkles className="h-4 w-4 mr-1.5 text-primary" /> AI Generate Exam
               </Button>
             )}
             {canCreate && (
@@ -497,7 +497,7 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
                       <div className="flex items-center gap-1.5">
                         <p className="font-semibold">{ex.title}</p>
                         {ex.isAiGenerated && (
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
+                          <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[9px] font-bold text-primary">
                             AI
                           </span>
                         )}
@@ -507,7 +507,7 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
                         <span>·</span>
                         <span className="capitalize">{ex.examType}</span>
                         {ex.difficulty && (
-                          <span className="text-[11px] font-medium text-slate-500 capitalize">
+                          <span className="text-[11px] font-medium text-muted-foreground capitalize">
                             ({ex.difficulty})
                           </span>
                         )}
@@ -1043,14 +1043,14 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="h-8 text-xs text-emerald-800 border-emerald-600 hover:bg-emerald-50"
+                                  className="h-8 text-xs text-primary border-primary/50 hover:bg-primary/15"
                                   disabled={evaluatingStudentId === sub.studentId}
                                   onClick={() => void evaluateSubmissionWithAi(sub)}
                                 >
                                   {evaluatingStudentId === sub.studentId ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
                                   ) : (
-                                    <Sparkles className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                                    <Sparkles className="h-3.5 w-3.5 mr-1 text-primary" />
                                   )}
                                   AI Evaluate
                                 </Button>
@@ -1121,7 +1121,7 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-emerald-600" />
+              <Sparkles className="h-5 w-5 text-primary" />
               AI Examination & Assessment Generator
             </DialogTitle>
             <DialogDescription>
@@ -1201,7 +1201,7 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
 
             <div className="space-y-1.5 text-xs font-medium">
               <label>Question Formats to Include</label>
-              <div className="grid grid-cols-2 gap-2 text-slate-700">
+              <div className="grid grid-cols-2 gap-2 text-foreground">
                 {[
                   { id: "multiple_choice", label: "Multiple Choice" },
                   { id: "true_false", label: "True / False" },
@@ -1220,7 +1220,7 @@ export function ExamsAssessmentsModule({ data }: { data: OwnerDataHandle }) {
                           : aiExamConfig.questionTypes.filter((t) => t !== item.id);
                         setAiExamConfig((c) => ({ ...c, questionTypes: types.length ? types : ["multiple_choice"] }));
                       }}
-                      className="rounded text-emerald-600 focus:ring-emerald-500"
+                      className="rounded accent-primary focus:ring-primary"
                     />
                     <span>{item.label}</span>
                   </label>
@@ -1472,8 +1472,8 @@ export function CertificatesModule({ data }: { data: OwnerDataHandle }) {
             />
           </div>
           {verifiedMatch && verifiedMatch !== "not_found" && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-              <ShieldCheck className="h-4 w-4 text-emerald-700" />
+            <div className="flex items-center gap-2 rounded-xl border border-success/35 bg-success/15 px-3 py-2 text-xs text-foreground">
+              <ShieldCheck className="h-4 w-4 text-success" />
               <span>
                 <strong>Valid ({verifiedMatch.status})</strong>:{" "}
                 {maps.profilesById.get(verifiedMatch.studentId)

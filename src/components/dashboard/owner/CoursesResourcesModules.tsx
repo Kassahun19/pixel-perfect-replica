@@ -1,4 +1,3 @@
-import { ReviewList } from "@/components/ui/review-list";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -11,6 +10,7 @@ import {
   ExternalLink,
   FileText,
   FolderKanban,
+  GripVertical,
   Loader2,
   Pencil,
   PlayCircle,
@@ -25,7 +25,13 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { displayName, useAuth } from "@/lib/auth";
-import { formatETB } from "@/lib/access";
+import {
+  PRO_PRICE_ETB,
+  formatETB,
+  isCourseFree,
+  resolveCoursePriceEtb,
+  sortCoursesByOrder,
+} from "@/lib/access";
 import { courseCoverUrl, courseImageUrl, fallbackCourseToken } from "@/lib/course-image";
 import { downloadExcelXls, logAudit } from "@/lib/export";
 import { dataUrlToFile, streamImage } from "@/lib/stream-image";
@@ -127,7 +133,8 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
     status: "draft" as CourseRow["status"],
     instructor_id: "",
     category_id: "",
-    priceEtb: "218",
+    pricingType: "paid" as "free" | "paid",
+    priceEtb: String(PRO_PRICE_ETB),
     enrollmentMode: "open" as CourseExtensionMeta["enrollmentMode"],
     maxCapacity: "",
     coverFile: null as File | null,
@@ -145,22 +152,33 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
   const [lessonsCourse, setLessonsCourse] = useState<CourseRow | null>(null);
   const [videoQueue, setVideoQueue] = useState<QueuedLessonVideo[]>([]);
   const videoAbortRef = useRef<Map<string, AbortController>>(new Map());
+  const [optimisticOrder, setOptimisticOrder] = useState<string[] | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+
+  const canReorder = can("courses", "edit") && !reordering;
 
   const instructors = useMemo(
     () => db.profiles.filter((p) => (maps.rolesByUser.get(p.id) ?? []).includes("instructor")),
     [db.profiles, maps.rolesByUser],
   );
 
+  const orderedCourses = useMemo(
+    () => sortCoursesByOrder(db.courses, optimisticOrder ?? workspace?.courseOrder),
+    [db.courses, optimisticOrder, workspace?.courseOrder],
+  );
+
   const courses = useMemo(
     () =>
-      db.courses.filter((c) => {
+      orderedCourses.filter((c) => {
         if (statusFilter !== "all" && c.status !== statusFilter) return false;
         if (!search.trim()) return true;
         return `${c.title} ${c.short_description} ${c.level}`
           .toLowerCase()
           .includes(search.trim().toLowerCase());
       }),
-    [db.courses, search, statusFilter],
+    [orderedCourses, search, statusFilter],
   );
 
   function openCourseEditor(course: CourseRow | null) {
@@ -177,6 +195,12 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
     const savedKey = course ? (localStorage.getItem(`ezana_yt_key_${course.id}`) ?? meta?.youtubeApiKey ?? globalKey) : globalKey;
     const savedChannel = course ? (localStorage.getItem(`ezana_yt_channel_${course.id}`) ?? meta?.youtubeChannelId ?? globalChannel) : globalChannel;
     const savedPlaylist = course ? (localStorage.getItem(`ezana_yt_playlist_${course.id}`) ?? meta?.youtubePlaylistId ?? globalPlaylist) : globalPlaylist;
+    const initialPricingType: "free" | "paid" =
+      meta && isCourseFree(meta.priceEtb, meta.pricingType) ? "free" : "paid";
+    const initialPriceEtb =
+      initialPricingType === "free"
+        ? "0"
+        : String(resolveCoursePriceEtb(meta?.priceEtb, "paid"));
     setForm({
       title: course?.title ?? "",
       slug: course?.slug ?? "",
@@ -189,7 +213,8 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
       status: course?.status ?? "draft",
       instructor_id: course?.instructor_id ?? "",
       category_id: course?.category_id ?? "",
-      priceEtb: String(meta?.priceEtb ?? 218),
+      pricingType: initialPricingType,
+      priceEtb: initialPriceEtb,
       enrollmentMode: meta?.enrollmentMode ?? "open",
       maxCapacity: meta?.maxCapacity ? String(meta.maxCapacity) : "",
       coverFile: null,
@@ -381,6 +406,11 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
   async function saveCourse(e: React.FormEvent) {
     e.preventDefault();
     if (!user || !form.title.trim()) return;
+    const numericPrice = Math.round(Number(form.priceEtb));
+    if (form.pricingType === "paid" && (!Number.isFinite(numericPrice) || numericPrice <= 0)) {
+      toast.error("Enter a valid custom price greater than ETB 0 for paid courses.");
+      return;
+    }
     setBusy(true);
     try {
       let imageUrl = form.image_url.trim() || null;
@@ -447,7 +477,8 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
           type: "upsert_course_meta",
           payload: {
             courseId: savedId,
-            priceEtb: Number(form.priceEtb) || 218,
+            pricingType: form.pricingType,
+            priceEtb: form.pricingType === "free" ? 0 : numericPrice,
             enrollmentMode: form.enrollmentMode,
             maxCapacity: form.maxCapacity ? Number(form.maxCapacity) : null,
             classSectionId: null,
@@ -570,6 +601,38 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
     await refreshAll(`Deleted "${course.title}"`);
   }
 
+  async function handleCourseDrop(targetCourseId: string, sourceCourseId?: string) {
+    const draggedId = sourceCourseId || draggingId;
+    setDraggingId(null);
+    setDragOverId(null);
+    if (!canReorder || !draggedId || draggedId === targetCourseId) return;
+
+    const currentIds = orderedCourses.map((c) => c.id);
+    const fromIdx = currentIds.indexOf(draggedId);
+    const toIdx = currentIds.indexOf(targetCourseId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+
+    const nextIds = [...currentIds];
+    const [moved] = nextIds.splice(fromIdx, 1);
+    if (!moved) return;
+    nextIds.splice(toIdx, 0, moved);
+
+    setOptimisticOrder(nextIds);
+    setReordering(true);
+    try {
+      await mutateWorkspace(
+        { type: "reorder_courses", orderedCourseIds: nextIds },
+        "Course order updated",
+      );
+      await refreshAll();
+      setOptimisticOrder(null);
+    } catch {
+      setOptimisticOrder(null);
+    } finally {
+      setReordering(false);
+    }
+  }
+
   const previewImg = generatedPreview ?? courseImageUrl(form.image_url);
 
   return (
@@ -609,51 +672,104 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
       </div>
 
       {courses.length > 0 ? (
-        <ReviewList className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {courses.map((course) => {
-            const meta = workspace?.courseMeta[course.id];
-            const inst = course.instructor_id
-              ? maps.profilesById.get(course.instructor_id)
-              : undefined;
-            const courseLessons = maps.lessonsByCourse.get(course.id) ?? [];
-            const lessons = courseLessons.length;
-            const totalMinutes = courseLessons.reduce(
-              (sum, l) => sum + Math.max(0, Number(l.duration_minutes ?? 0)),
-              0,
-            );
-            const learners = new Set(
-              db.enrollments.filter((e) => e.course_id === course.id).map((e) => e.user_id),
-            ).size;
-            return (
-              <article
-                key={course.id}
-                className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft"
-              >
-                <CourseThumbnail
-                  imageUrl={course.image_url}
-                  course={course}
-                  alt={course.title}
-                  className="aspect-video w-full"
-                />
-                <div className="p-5">
-                  <div className="mb-2 flex items-start justify-between gap-2">
-                    <h3 className="font-semibold leading-snug">{course.title}</h3>
-                    <Badge variant={STATUS_BADGE[course.status] ?? "muted"}>{course.status}</Badge>
-                  </div>
-                  <p className="line-clamp-2 min-h-10 text-sm text-muted-foreground">
-                    {course.short_description}
-                  </p>
-                  <div className="mt-3 grid grid-cols-2 gap-1 text-xs text-muted-foreground tabular-nums">
-                    <span>Price: {formatETB(meta?.priceEtb ?? 218)}</span>
-                    <span>Enrollment: {meta?.enrollmentMode ?? "open"}</span>
-                    <span>
-                      {lessons} lessons · {formatCourseDuration(totalMinutes, course.duration_hours)}
-                    </span>
-                    <span>{learners} learners</span>
-                    <span className="col-span-2 truncate">
-                      Instructor: {inst ? displayName(inst) : "Unassigned"}
-                    </span>
-                  </div>
+        <div className="space-y-2">
+          {canReorder && courses.length > 1 && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <GripVertical className="h-3.5 w-3.5" />
+              Drag and drop course cards horizontally or vertically to customize their order.
+            </p>
+          )}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {courses.map((course) => {
+              const meta = workspace?.courseMeta[course.id];
+              const freeCourse = isCourseFree(meta?.priceEtb, meta?.pricingType);
+              const priceEtb = resolveCoursePriceEtb(meta?.priceEtb, meta?.pricingType);
+              const inst = course.instructor_id
+                ? maps.profilesById.get(course.instructor_id)
+                : undefined;
+              const courseLessons = maps.lessonsByCourse.get(course.id) ?? [];
+              const lessons = courseLessons.length;
+              const totalMinutes = courseLessons.reduce(
+                (sum, l) => sum + Math.max(0, Number(l.duration_minutes ?? 0)),
+                0,
+              );
+              const learners = new Set(
+                db.enrollments.filter((e) => e.course_id === course.id).map((e) => e.user_id),
+              ).size;
+              const isDragging = draggingId === course.id;
+              const isDragTarget = dragOverId === course.id && draggingId !== course.id;
+              return (
+                <article
+                  key={course.id}
+                  draggable={canReorder}
+                  onDragStart={(e) => {
+                    if (!canReorder) return;
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", course.id);
+                    setDraggingId(course.id);
+                  }}
+                  onDragOver={(e) => {
+                    if (!canReorder) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    if (dragOverId !== course.id) setDragOverId(course.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverId === course.id) setDragOverId(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const transferId = e.dataTransfer.getData("text/plain");
+                    void handleCourseDrop(course.id, transferId || undefined);
+                  }}
+                  onDragEnd={() => {
+                    setDraggingId(null);
+                    setDragOverId(null);
+                  }}
+                  className={`overflow-hidden rounded-2xl border bg-card shadow-soft transition-all ${
+                    isDragging
+                      ? "border-primary/50 opacity-60 ring-2 ring-primary/30"
+                      : isDragTarget
+                        ? "border-gold ring-2 ring-gold"
+                        : "border-border"
+                  }`}
+                >
+                  <CourseThumbnail
+                    imageUrl={course.image_url}
+                    course={course}
+                    alt={course.title}
+                    className="aspect-video w-full"
+                  />
+                  <div className="p-5">
+                    <div className="mb-2 flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-start gap-1.5">
+                        {canReorder && (
+                          <span
+                            title="Drag to reorder course"
+                            aria-label={`Drag ${course.title} to reorder`}
+                            className="mt-0.5 inline-flex shrink-0 cursor-grab items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </span>
+                        )}
+                        <h3 className="font-semibold leading-snug">{course.title}</h3>
+                      </div>
+                      <Badge variant={STATUS_BADGE[course.status] ?? "muted"}>{course.status}</Badge>
+                    </div>
+                    <p className="line-clamp-2 min-h-10 text-sm text-muted-foreground">
+                      {course.short_description}
+                    </p>
+                    <div className="mt-3 grid grid-cols-2 gap-1 text-xs text-muted-foreground tabular-nums">
+                      <span>Price: {freeCourse ? "Free (ETB 0)" : formatETB(priceEtb)}</span>
+                      <span>Enrollment: {meta?.enrollmentMode ?? "open"}</span>
+                      <span>
+                        {lessons} lessons · {formatCourseDuration(totalMinutes, course.duration_hours)}
+                      </span>
+                      <span>{learners} learners</span>
+                      <span className="col-span-2 truncate">
+                        Instructor: {inst ? displayName(inst) : "Unassigned"}
+                      </span>
+                    </div>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {can("courses", "edit") && (
                       <>
@@ -708,11 +824,12 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
                       />
                     )}
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </ReviewList>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <EmptyState
           title="No courses found"
@@ -771,15 +888,50 @@ export function CourseManagementModule({ data }: { data: OwnerDataHandle }) {
                 placeholder="Master Excel formulas&#10;Create structured Word documents"
               />
             </label>
-            <label className="space-y-1 text-sm font-medium">
-              Price (ETB)
-              <Input
-                type="number"
-                min="0"
-                value={form.priceEtb}
-                onChange={(e) => setForm((f) => ({ ...f, priceEtb: e.target.value }))}
-              />
-            </label>
+            <div className="grid gap-3 rounded-xl border border-border bg-secondary/20 p-3 sm:col-span-2 sm:grid-cols-2">
+              <label className="space-y-1 text-sm font-medium">
+                Course Pricing
+                <select
+                  aria-label="Course pricing option"
+                  value={form.pricingType}
+                  onChange={(e) => {
+                    const nextType = e.target.value as "free" | "paid";
+                    setForm((f) => ({
+                      ...f,
+                      pricingType: nextType,
+                      priceEtb:
+                        nextType === "free"
+                          ? "0"
+                          : Number(f.priceEtb) > 0
+                            ? f.priceEtb
+                            : String(PRO_PRICE_ETB),
+                    }));
+                  }}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="paid">Paid (Custom ETB)</option>
+                  <option value="free">Free (ETB 0)</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-sm font-medium">
+                Price (ETB)
+                <Input
+                  type="number"
+                  min={form.pricingType === "free" ? "0" : "1"}
+                  step="1"
+                  required={form.pricingType === "paid"}
+                  disabled={form.pricingType === "free"}
+                  value={form.pricingType === "free" ? "0" : form.priceEtb}
+                  onChange={(e) => setForm((f) => ({ ...f, priceEtb: e.target.value }))}
+                  placeholder="Enter custom amount in ETB"
+                />
+                <span className="block text-[11px] font-normal text-muted-foreground">
+                  {form.pricingType === "free"
+                    ? "Automatically set to ETB 0 · Accessible to all registered students without payment or approval."
+                    : "Enter any custom price in ETB for student enrollment."}
+                </span>
+              </label>
+            </div>
             <label className="space-y-1 text-sm font-medium">
               Enrollment Policy
               <select
@@ -1555,14 +1707,14 @@ export function GradesReportCardsModule({ data }: { data: OwnerDataHandle }) {
             <Button
               size="sm"
               variant="outline"
-              className="border-emerald-600 text-emerald-800 hover:bg-emerald-50"
+              className="border-primary/50 text-primary hover:bg-primary/15"
               disabled={generatingAiReport}
               onClick={() => void generateAiReportCard()}
             >
               {generatingAiReport ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
               ) : (
-                <Sparkles className="h-4 w-4 mr-1.5 text-emerald-600" />
+                <Sparkles className="h-4 w-4 mr-1.5 text-primary" />
               )}
               AI Academic Insights
             </Button>

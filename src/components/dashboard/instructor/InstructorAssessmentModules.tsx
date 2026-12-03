@@ -2057,14 +2057,14 @@ export function InstructorGradebookModule({ data }: { data: InstructorDataHandle
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="h-8 text-xs border-emerald-600 text-emerald-800 hover:bg-emerald-50"
+                          className="h-8 text-xs border-primary/50 text-primary hover:bg-primary/15"
                           disabled={generatingAiReportId === g.studentId}
                           onClick={() => void generateAiReportCard(g.studentId)}
                         >
                           {generatingAiReportId === g.studentId ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
                           ) : (
-                            <Sparkles className="h-3.5 w-3.5 text-emerald-600 mr-1" />
+                            <Sparkles className="h-3.5 w-3.5 text-primary mr-1" />
                           )}
                           AI Report
                         </Button>

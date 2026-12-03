@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { displayName, useAuth } from "@/lib/auth";
-import { formatETB, PRO_PRICE_ETB } from "@/lib/access";
+import { formatETB, isCourseFree, resolveCoursePriceEtb } from "@/lib/access";
 import { paginateRows } from "@/lib/owner/logic";
 import type { ProfileCorrectionRequest } from "@/lib/owner/types";
 import {
@@ -1005,18 +1005,21 @@ export function StudentMakePaymentModule({
 
   const activeCourseId = courseId || db.courses[0]?.id || "";
   const feeMatch = (workspace?.feePlans ?? []).find((f) => f.courseId === activeCourseId);
-  const metaPrice = workspace?.courseMeta[activeCourseId]?.priceEtb;
+  const courseMeta = workspace?.courseMeta[activeCourseId];
+  const isFreeSelected = !feeMatch && isCourseFree(courseMeta?.priceEtb, courseMeta?.pricingType);
   const payableAmount = feeMatch
     ? Math.max(1, feeMatch.amount - feeMatch.discount - feeMatch.paidAmount)
-    : metaPrice && metaPrice > 0
-      ? metaPrice
-      : PRO_PRICE_ETB;
+    : resolveCoursePriceEtb(courseMeta?.priceEtb, courseMeta?.pricingType);
 
   async function submitPayment(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
     if (!activeCourseId) {
       toast.error("Choose a course or fee item first.");
+      return;
+    }
+    if (isFreeSelected) {
+      toast.error("This course is Free (ETB 0) — no payment is needed.");
       return;
     }
     const cleanRef = reference.trim();
@@ -1146,7 +1149,7 @@ export function StudentMakePaymentModule({
                 <Label htmlFor="pay-amount">Amount</Label>
                 <Input
                   id="pay-amount"
-                  value={formatETB(payableAmount)}
+                  value={isFreeSelected ? "Free (ETB 0)" : formatETB(payableAmount)}
                   readOnly
                   className="mt-1 bg-secondary/40 font-semibold tabular-nums"
                 />
@@ -1226,8 +1229,11 @@ export function StudentMakePaymentModule({
               />
             </div>
 
-            <Button type="submit" variant="emerald" className="w-full" disabled={submitting}>
-              <Send className="h-4 w-4" /> Submit Payment ({formatETB(payableAmount)})
+            <Button type="submit" variant="emerald" className="w-full" disabled={submitting || isFreeSelected}>
+              <Send className="h-4 w-4" />{" "}
+              {isFreeSelected
+                ? "Free Course (No Payment Required)"
+                : `Submit Payment (${formatETB(payableAmount)})`}
             </Button>
           </form>
         </Panel>

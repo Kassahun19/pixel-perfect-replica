@@ -1,4 +1,5 @@
 import type { AppRole } from "@/lib/auth";
+import { isCourseFree } from "@/lib/access";
 import { createMockSupabaseClient } from "@/integrations/supabase/mock";
 import { createDefaultRolePermissions, hasModulePermission } from "@/lib/owner/logic";
 import {
@@ -232,6 +233,20 @@ export async function resolveParentScope(
     }
   }
 
+  for (const c of pubCourses ?? []) {
+    const meta = workspace.courseMeta[c.id];
+    if (isCourseFree(meta?.priceEtb, meta?.pricingType)) {
+      allPaidCourseIds.add(c.id);
+      for (const childId of linkedChildIds) {
+        const list = paidCourseByChild[childId] ?? [];
+        if (!list.includes(c.id)) {
+          list.push(c.id);
+          paidCourseByChild[childId] = list;
+        }
+      }
+    }
+  }
+
   for (const childId of linkedChildIds) {
     const classSet = new Set<string>();
     const meta = workspace.studentMeta[childId];
@@ -339,6 +354,7 @@ export function scopeWorkspaceForParent(
   for (const [cid, meta] of Object.entries(workspace.courseMeta)) {
     courseMeta[cid] = {
       courseId: meta.courseId,
+      pricingType: meta.pricingType,
       priceEtb: meta.priceEtb,
       enrollmentMode: meta.enrollmentMode,
       maxCapacity: meta.maxCapacity,
@@ -442,6 +458,7 @@ export function scopeWorkspaceForParent(
     classes,
     subjects: workspace.subjects,
     courseMeta,
+    courseOrder: workspace.courseOrder ?? [],
     studentMetaByChild,
     enrollmentRequests: workspace.enrollmentRequests.filter((r) =>
       linkedChildSet.has(r.studentId),

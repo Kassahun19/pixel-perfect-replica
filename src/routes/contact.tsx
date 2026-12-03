@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { CheckCircle2, Loader2, Mail, MapPin, Phone, Send } from "lucide-react";
 import { z } from "zod";
 import { PageHero, PublicLayout } from "@/components/site/PublicLayout";
+import { Reveal } from "@/components/site/MotionPrimitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,12 +13,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { settingsQuery } from "@/lib/queries";
 import { emailRule } from "@/lib/validation";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
       { title: "Contact Ezana Academy" },
-      { name: "description", content: "Get in touch with Ezana Academy by phone, email or the contact form. We reply within one working day." },
+      {
+        name: "description",
+        content:
+          "Get in touch with Ezana Academy by phone, email or the contact form. We reply within one working day.",
+      },
       { property: "og:title", content: "Contact Ezana Academy" },
       { property: "og:description", content: "Questions about courses or payments? We're here to help." },
       { property: "og:type", content: "website" },
@@ -58,71 +64,130 @@ function Contact() {
   }
 
   const info = [
-    { icon: MapPin, label: "Visit us", value: s?.address || "Bole Road, Addis Ababa, Ethiopia" },
-    { icon: Phone, label: "Call us", value: "+251915508167" },
-    { icon: Mail, label: "Email us", value: s?.email || "hello@ezanaacademy.et" },
+    {
+      icon: MapPin,
+      label: "Visit us",
+      value: s?.address || "Bole Road, Addis Ababa, Ethiopia",
+      gradient: "bg-[linear-gradient(140deg,#3b9dff,#8f5bff)] shadow-[0_8px_20px_-4px_#3b9dff]",
+    },
+    {
+      icon: Phone,
+      label: "Call us",
+      value: "+251915508167",
+      gradient: "bg-[linear-gradient(140deg,#ffcb45,#ff9a00)] shadow-[0_8px_20px_-4px_#ff9a00]",
+    },
+    {
+      icon: Mail,
+      label: "Email us",
+      value: s?.email || "hello@ezanaacademy.et",
+      gradient: "bg-[linear-gradient(140deg,#2ee59d,#27d7f0)] shadow-[0_8px_20px_-4px_#2ee59d]",
+    },
   ];
 
   return (
     <PublicLayout>
       <PageHero
         eyebrow="Contact"
-        title={<>We'd love to <span className="text-gold-gradient italic">hear from you.</span></>}
+        title={
+          <>
+            We'd love to <span className="text-gold-gradient">hear from you.</span>
+          </>
+        }
         subtitle="Questions about a course, payments or partnerships? Send us a message and we'll reply within one working day."
       />
-      <section className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
+      <section className="mx-auto grid max-w-6xl gap-8 px-5 py-16 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
         <div className="space-y-4">
-          {info.map((i) => (
-            <div key={i.label} className="lift flex items-start gap-4 rounded-2xl border border-border bg-card p-6">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-gradient text-primary-foreground">
+          {info.map((i, idx) => (
+            <Reveal
+              key={i.label}
+              index={idx}
+              className="cosmic-card lift group flex items-start gap-4 rounded-[20px] p-5"
+            >
+              <span
+                className={cn(
+                  "flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] text-white transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3",
+                  i.gradient,
+                )}
+              >
                 <i.icon className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{i.label}</p>
-                <p className="mt-1 font-semibold">{i.value}</p>
+                <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-[#27d7f0]">
+                  {i.label}
+                </p>
+                <p className="mt-1 text-lg font-bold text-white">{i.value}</p>
               </div>
-            </div>
+            </Reveal>
           ))}
-          <div className="rounded-2xl bg-deep p-6 text-deep-foreground">
-            <p className="font-display text-xl text-gold">Office hours</p>
-            <p className="mt-2 text-sm text-deep-muted">Monday – Saturday, 8:30 AM – 6:00 PM (EAT)</p>
-          </div>
+          <Reveal index={3} className="cosmic-honest lift rounded-[20px] p-6">
+            <p className="font-display text-2xl font-black text-gold">Office hours</p>
+            <p className="mt-2 text-base text-[#e4e8ff]">Monday – Saturday, 8:30 AM – 6:00 PM (EAT)</p>
+          </Reveal>
         </div>
-        <div className="rounded-3xl border border-border bg-card p-8 shadow-soft md:p-10">
+        <Reveal index={1} className="cosmic-card rounded-[26px] p-7 md:p-9">
           {sent ? (
             <div className="flex flex-col items-center py-12 text-center">
-              <CheckCircle2 className="h-14 w-14 text-success" />
-              <h2 className="mt-4 text-3xl font-semibold">Message sent!</h2>
-              <p className="mt-2 text-muted-foreground">Thank you. Our team will get back to you soon.</p>
-              <Button variant="outline" className="mt-6" onClick={() => setSent(false)}>Send another</Button>
+              <CheckCircle2 className="h-14 w-14 text-[#2ee59d]" />
+              <h2 className="mt-4 text-3xl font-black text-white">Message sent!</h2>
+              <p className="mt-2 text-base text-[#aab2d8]">Thank you. Our team will get back to you soon.</p>
+              <Button variant="outline" className="mt-6" onClick={() => setSent(false)}>
+                Send another
+              </Button>
             </div>
           ) : (
             <form onSubmit={onSubmit} noValidate className="space-y-5">
-              <h2 className="text-3xl font-semibold">Send a message</h2>
+              <h2 className="text-3xl font-black text-white">Send a message</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Full name</Label>
-                  <Input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-11" />
+                  <Label htmlFor="name" className="text-[15px]">Full name</Label>
+                  <Input
+                    id="name"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="h-11 bg-[#070b22]/75 text-base"
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="h-11" />
+                  <Label htmlFor="email" className="text-[15px]">Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    autoComplete="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="h-11 bg-[#070b22]/75 text-base"
+                  />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="subject">Subject</Label>
-                <Input id="subject" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="h-11" />
+                <Label htmlFor="subject" className="text-[15px]">Subject</Label>
+                <Input
+                  id="subject"
+                  value={form.subject}
+                  onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                  className="h-11 bg-[#070b22]/75 text-base"
+                />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="message">Message</Label>
-                <Textarea id="message" rows={6} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
+                <Label htmlFor="message" className="text-[15px]">Message</Label>
+                <Textarea
+                  id="message"
+                  rows={6}
+                  value={form.message}
+                  onChange={(e) => setForm({ ...form, message: e.target.value })}
+                  className="bg-[#070b22]/75 text-base"
+                />
               </div>
-              <Button type="submit" variant="emerald" size="lg" disabled={busy}>
+              <Button type="submit" variant="hero" size="lg" disabled={busy}>
                 {busy ? <Loader2 className="animate-spin" /> : <Send />} Send message
               </Button>
             </form>
           )}
-        </div>
+        </Reveal>
       </section>
     </PublicLayout>
   );

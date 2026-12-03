@@ -98,6 +98,7 @@ export interface ScopedStudentWorkspace {
   classes: ClassSection[];
   subjects: SubjectRecord[];
   courseMeta: Record<string, StudentCoursePublicMeta>;
+  courseOrder?: string[];
   myStudentMeta: StudentRecordMeta;
   enrollmentRequests: EnrollmentRequest[];
   enrollmentMeta: Record<string, EnrollmentMeta>;

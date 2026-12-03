@@ -32,6 +32,102 @@ export function isLessonLocked(
   return !isFreeLesson(index);
 }
 
+export type CoursePricingType = "free" | "paid";
+
+export function isCourseFree(
+  priceEtb: number | null | undefined,
+  pricingType?: CoursePricingType | null,
+): boolean {
+  if (pricingType === "free") return true;
+  if (pricingType === "paid") return false;
+  return typeof priceEtb === "number" && Number.isFinite(priceEtb) && priceEtb <= 0;
+}
+
+export function resolveCoursePriceEtb(
+  priceEtb: number | null | undefined,
+  pricingType?: CoursePricingType | null,
+): number {
+  if (pricingType === "free") return 0;
+  if (typeof priceEtb === "number" && Number.isFinite(priceEtb)) {
+    if (priceEtb <= 0) return pricingType === "paid" ? PRO_PRICE_ETB : 0;
+    return Math.round(priceEtb);
+  }
+  return PRO_PRICE_ETB;
+}
+
 export function formatETB(amount: number = PRO_PRICE_ETB): string {
   return `${CURRENCY} ${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+}
+
+export function formatCoursePrice(
+  priceEtb: number | null | undefined,
+  pricingType?: CoursePricingType | null,
+): string {
+  if (isCourseFree(priceEtb, pricingType)) return "Free";
+  return formatETB(resolveCoursePriceEtb(priceEtb, pricingType));
+}
+
+export function sortCoursesByOrder<T extends { id: string }>(
+  courses: readonly T[],
+  courseOrder?: readonly string[] | null,
+): T[] {
+  if (!courseOrder || courseOrder.length === 0) return [...courses];
+  const orderIndex = new Map<string, number>();
+  courseOrder.forEach((id, idx) => {
+    if (id && !orderIndex.has(id)) {
+      orderIndex.set(id, idx);
+    }
+  });
+  if (orderIndex.size === 0) return [...courses];
+
+  return [...courses].sort((a, b) => {
+    const ia = orderIndex.get(a.id);
+    const ib = orderIndex.get(b.id);
+    if (ia !== undefined && ib !== undefined) return ia - ib;
+    if (ia !== undefined) return -1;
+    if (ib !== undefined) return 1;
+    return 0;
+  });
+}
+
+export function mergeSubsetCourseOrder(
+  currentOrder: readonly string[],
+  reorderedSubset: readonly string[],
+): string[] {
+  const uniqueSubset: string[] = [];
+  const subsetSet = new Set<string>();
+  for (const id of reorderedSubset) {
+    if (typeof id === "string" && id.trim() && !subsetSet.has(id)) {
+      subsetSet.add(id);
+      uniqueSubset.push(id);
+    }
+  }
+  if (uniqueSubset.length === 0) return [...currentOrder];
+
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  let subsetCursor = 0;
+
+  for (const id of currentOrder) {
+    if (!id || seen.has(id)) continue;
+    if (subsetSet.has(id)) {
+      const replacement = uniqueSubset[subsetCursor++];
+      if (replacement && !seen.has(replacement)) {
+        merged.push(replacement);
+        seen.add(replacement);
+      }
+    } else {
+      merged.push(id);
+      seen.add(id);
+    }
+  }
+
+  for (const id of uniqueSubset) {
+    if (!seen.has(id)) {
+      merged.push(id);
+      seen.add(id);
+    }
+  }
+
+  return merged;
 }

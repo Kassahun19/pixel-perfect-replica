@@ -5,6 +5,11 @@ import type { Database } from "@/integrations/supabase/types";
 import type { AppRole } from "@/lib/auth";
 import { createMockSupabaseClient } from "@/integrations/supabase/mock";
 import {
+  PRO_PRICE_ETB,
+  mergeSubsetCourseOrder,
+  resolveCoursePriceEtb,
+} from "@/lib/access";
+import {
   ALL_PERMISSION_MODULES,
   computeFeeStatus,
   createDefaultRolePermissions,
@@ -305,6 +310,7 @@ function createInitialWorkspaceState(): OwnerWorkspaceState {
     courseMeta: {
       "22222222-2222-4222-8222-222222222201": {
         courseId: "22222222-2222-4222-8222-222222222201",
+        pricingType: "paid",
         priceEtb: 218,
         enrollmentMode: "open",
         maxCapacity: null,
@@ -312,6 +318,7 @@ function createInitialWorkspaceState(): OwnerWorkspaceState {
         academicTermId: term1Id,
       },
     },
+    courseOrder: [],
     timetables: [
       {
         id: "tt-1",
@@ -461,6 +468,9 @@ function ensureWorkspaceLoaded(): OwnerWorkspaceState {
         profileCorrectionRequests:
           parsed.profileCorrectionRequests ?? fallback.profileCorrectionRequests,
         childLinkRequests: parsed.childLinkRequests ?? fallback.childLinkRequests,
+        courseOrder: Array.isArray(parsed.courseOrder)
+          ? parsed.courseOrder.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+          : fallback.courseOrder,
       };
       // Ensure owner permissions remain unrestricted
       for (const mod of ALL_PERMISSION_MODULES) {
@@ -649,6 +659,7 @@ export type WorkspaceMutationPayload =
   | { type: "upsert_subject"; payload: SubjectRecord }
   | { type: "delete_subject"; id: string }
   | { type: "upsert_course_meta"; payload: OwnerWorkspaceState["courseMeta"][string] }
+  | { type: "reorder_courses"; orderedCourseIds: string[] }
   | { type: "upsert_timetable"; payload: TimetableSlot }
   | { type: "delete_timetable"; id: string }
   | { type: "upsert_attendance_batch"; records: AttendanceRecord[] }
@@ -825,6 +836,7 @@ export function resolvePermissionForMutation(mutation: WorkspaceMutationPayload)
     case "delete_subject":
       return { module: "subjects", action: "delete" };
     case "upsert_course_meta":
+    case "reorder_courses":
     case "upsert_course_material":
     case "upsert_live_class":
       return { module: "courses", action: "edit" };
@@ -1022,11 +1034,50 @@ export function applyWorkspaceMutation(
       entity = "subject";
       entityId = mutation.id;
       break;
-    case "upsert_course_meta":
-      next.courseMeta = { ...next.courseMeta, [mutation.payload.courseId]: mutation.payload };
+    case "upsert_course_meta": {
+      const rawType = mutation.payload.pricingType;
+      const pricingType =
+        rawType === "free" || (rawType == null && Number(mutation.payload.priceEtb) === 0)
+          ? "free"
+          : "paid";
+      const priceEtb =
+        pricingType === "free"
+          ? 0
+          : Math.max(1, resolveCoursePriceEtb(mutation.payload.priceEtb, "paid") || PRO_PRICE_ETB);
+      next.courseMeta = {
+        ...next.courseMeta,
+        [mutation.payload.courseId]: {
+          ...mutation.payload,
+          pricingType,
+          priceEtb,
+        },
+      };
       entity = "course_settings";
       entityId = mutation.payload.courseId;
       break;
+    }
+    case "reorder_courses": {
+      if (!Array.isArray(mutation.orderedCourseIds)) {
+        throw new Error("A list of course IDs is required to save course order.");
+      }
+      const uniqueIds: string[] = [];
+      const seen = new Set<string>();
+      for (const id of mutation.orderedCourseIds) {
+        if (typeof id === "string" && id.trim() && !seen.has(id.trim())) {
+          const clean = id.trim();
+          seen.add(clean);
+          uniqueIds.push(clean);
+        }
+      }
+      const isGlobalStaff =
+        callerRoles.includes("owner") || callerRoles.includes("admin");
+      next.courseOrder = isGlobalStaff
+        ? uniqueIds
+        : mergeSubsetCourseOrder(next.courseOrder ?? [], uniqueIds);
+      entity = "course_order";
+      entityId = uniqueIds[0] ?? null;
+      break;
+    }
     case "upsert_timetable": {
       const conflicts = detectTimetableConflicts(next.timetables, mutation.payload);
       if (conflicts.length > 0) {

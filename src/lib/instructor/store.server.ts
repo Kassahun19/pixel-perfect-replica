@@ -319,6 +319,7 @@ export function scopeWorkspaceForInstructor(
     classes,
     subjects: workspace.subjects,
     courseMeta,
+    courseOrder: workspace.courseOrder ?? [],
     studentMeta,
     myInstructorMeta,
     enrollmentMeta,
@@ -396,6 +397,7 @@ export function scopeWorkspaceForInstructor(
 
 const ALLOWED_INSTRUCTOR_MUTATION_TYPES = new Set<WorkspaceMutationPayload["type"]>([
   "upsert_course_meta",
+  "reorder_courses",
   "upsert_course_material",
   "delete_course_material",
   "upsert_resource",
@@ -460,6 +462,14 @@ export function assertInstructorMutationScope(
   switch (mutation.type) {
     case "upsert_course_meta":
       ensureCourse(mutation.payload.courseId);
+      break;
+    case "reorder_courses":
+      if (!Array.isArray(mutation.orderedCourseIds) || mutation.orderedCourseIds.length === 0) {
+        throw new Error("Provide at least one course ID to reorder.");
+      }
+      for (const cid of mutation.orderedCourseIds) {
+        ensureCourse(cid);
+      }
       break;
     case "upsert_course_material":
       ensureCourse(mutation.payload.courseId);

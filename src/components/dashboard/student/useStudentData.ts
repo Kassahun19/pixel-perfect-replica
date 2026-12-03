@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type AppRole } from "@/lib/auth";
+import { sortCoursesByOrder } from "@/lib/access";
 import { RECEIPT_BUCKET } from "@/lib/payment-info";
 import { subscribeToUserPaymentUnlocks } from "@/lib/payments/unlock";
 import { createDefaultRolePermissions, hasModulePermission } from "@/lib/owner/logic";
@@ -341,7 +342,7 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
     return data.signedUrl;
   }, []);
 
-  const db = useMemo<StudentSupabaseData>(
+  const rawDb = useMemo<StudentSupabaseData>(
     () =>
       dbQuery.data ?? {
         courses: [],
@@ -358,6 +359,14 @@ export function useStudentWorkspace(activeRoles: AppRole[]) {
   );
 
   const workspace = workspaceQuery.data;
+
+  const db = useMemo<StudentSupabaseData>(
+    () => ({
+      ...rawDb,
+      courses: sortCoursesByOrder(rawDb.courses, workspace?.courseOrder),
+    }),
+    [rawDb, workspace?.courseOrder],
+  );
 
   const maps = useMemo(() => {
     const profilesById = new Map(db.profiles.map((p) => [p.id, p]));
