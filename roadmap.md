@@ -1,8 +1,8 @@
 # Ezana Academy roadmap
 
-- [ ] Homepage: replace placeholder totals with database learner/course counts and genuine rating data
-- [ ] Dashboard lists: consistent row limits, filtering, and pagination across roles
-- [ ] Add genuine learner ratings in Supabase and calculate the homepage average
+- [x] Homepage: replace placeholder totals with database learner/course counts and genuine rating data
+- [x] Dashboard lists: consistent row limits, filtering, and pagination across roles
+- [x] Add genuine learner ratings in Supabase and calculate the homepage average
 - [x] Rotate this project's LOVABLE_API_KEY
 
 - [x] Database: roles, profiles, courses, lessons, payments, enrollments, parents, messages, announcements, audit logs
