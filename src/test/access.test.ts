@@ -23,9 +23,9 @@ describe("course access rules", () => {
     expect(isLessonLocked(0, { unlocked: false, signedIn: false })).toBe(true);
   });
 
-  it("prices Ezana Pro at ETB 218 per course", () => {
-    expect(PRO_PRICE_ETB).toBe(218);
-    expect(formatETB()).toBe("ETB 218");
+  it("prices Ezana Pro at ETB 1,000 per course", () => {
+    expect(PRO_PRICE_ETB).toBe(1000);
+    expect(formatETB()).toBe("ETB 1,000");
   });
 
   it("grants Owner, Admin, and Instructor free unrestricted access to Pro lessons without payment", () => {

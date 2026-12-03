@@ -20,7 +20,7 @@ export const Route = createFileRoute("/courses/")({
       { property: "og:title", content: "All courses — Ezana Academy" },
       {
         property: "og:description",
-        content: "Every course includes 1 free preview video. Unlock the full course for ETB 218.",
+        content: "Every course includes 1 free preview video. Unlock the full course for ETB 1,000.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

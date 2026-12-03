@@ -96,7 +96,7 @@ describe("mock owner & payment receipt workflows", () => {
       .insert({
         user_id: userId,
         course_id: "22222222-2222-4222-8222-222222222201",
-        amount: 218,
+        amount: 1000,
         method: "Telebirr",
         reference: "FT999888777",
       })

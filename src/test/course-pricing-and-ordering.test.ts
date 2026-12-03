@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   PRO_PRICE_ETB,
   formatCoursePrice,
+  formatETB,
   isCourseFree,
   mergeSubsetCourseOrder,
   resolveCoursePriceEtb,
@@ -62,9 +63,11 @@ describe("Course Pricing Helpers (Free & Custom Paid ETB)", () => {
     expect(resolveCoursePriceEtb(850, "paid")).toBe(850);
     expect(resolveCoursePriceEtb(undefined, undefined)).toBe(PRO_PRICE_ETB);
 
+    expect(PRO_PRICE_ETB).toBe(1000);
     expect(formatCoursePrice(0, "free")).toBe("Free");
     expect(formatCoursePrice(750, "paid")).toBe("ETB 750");
-    expect(formatCoursePrice(undefined, undefined)).toBe(`ETB ${PRO_PRICE_ETB}`);
+    expect(formatCoursePrice(undefined, undefined)).toBe(formatETB(PRO_PRICE_ETB));
+    expect(formatCoursePrice(undefined, undefined)).toBe("ETB 1,000");
   });
 
   it("unlocks Free courses immediately for signed-in students without payment approval", async () => {

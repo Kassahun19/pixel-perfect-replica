@@ -18,9 +18,9 @@ export const Route = createFileRoute("/pro")({
   }),
   head: () => ({
     meta: [
-      { title: "Ezana Pro — Unlock the full course for ETB 218" },
-      { name: "description", content: "Upgrade to Ezana Pro to unlock every tutorial video in a course for a one-time ETB 218." },
-      { property: "og:title", content: "Ezana Pro — ETB 218 per course" },
+      { title: "Ezana Pro — Unlock the full course for ETB 1,000" },
+      { name: "description", content: "Upgrade to Ezana Pro to unlock every tutorial video in a course for a one-time ETB 1,000." },
+      { property: "og:title", content: "Ezana Pro — ETB 1,000 per course" },
       { property: "og:description", content: "Unlock every tutorial video in a course with a single payment." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -127,7 +127,7 @@ export function ParentChildFeesModule({
         {child.feePlans.length === 0 ? (
           <EmptyState
             title="No assigned fee plans for this child"
-            text="Course access payments (Ezana Pro ETB 218 per course) or academy fee plans appear here."
+            text={`Course access payments (Ezana Pro ${formatETB()} per course) or academy fee plans appear here.`}
             icon={Wallet}
             action={
               <Button variant="emerald" onClick={() => onNavigate("make-payment")}>

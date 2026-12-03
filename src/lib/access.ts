@@ -1,6 +1,6 @@
 /** Business rules for course access and pricing. */
 export const FREE_LESSON_LIMIT = 1;
-export const PRO_PRICE_ETB = 218;
+export const PRO_PRICE_ETB = 1000;
 export const CURRENCY = "ETB";
 export const FREE_CREATOR_ROLES = ["owner", "admin", "instructor"] as const;
 

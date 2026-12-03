@@ -158,7 +158,7 @@ describe("Immediate course video unlock upon payment approval", () => {
       .insert({
         user_id: studentId,
         course_id: courseId,
-        amount: 218,
+        amount: 1000,
         method: "Telebirr",
         reference: "TXN-UNLOCK-001",
       })

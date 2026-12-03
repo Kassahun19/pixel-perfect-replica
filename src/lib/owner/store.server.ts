@@ -311,7 +311,7 @@ function createInitialWorkspaceState(): OwnerWorkspaceState {
       "22222222-2222-4222-8222-222222222201": {
         courseId: "22222222-2222-4222-8222-222222222201",
         pricingType: "paid",
-        priceEtb: 218,
+        priceEtb: PRO_PRICE_ETB,
         enrollmentMode: "open",
         maxCapacity: null,
         classSectionId: classAId,
@@ -319,6 +319,7 @@ function createInitialWorkspaceState(): OwnerWorkspaceState {
       },
     },
     courseOrder: [],
+    migratedLegacy218Price: true,
     timetables: [
       {
         id: "tt-1",
@@ -472,6 +473,24 @@ function ensureWorkspaceLoaded(): OwnerWorkspaceState {
           ? parsed.courseOrder.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
           : fallback.courseOrder,
       };
+      let migrated218 = false;
+      if (!parsed.migratedLegacy218Price) {
+        const nextCourseMeta = { ...cachedState.courseMeta };
+        for (const [cid, meta] of Object.entries(nextCourseMeta)) {
+          if (meta && meta.pricingType !== "free" && meta.priceEtb === 218) {
+            nextCourseMeta[cid] = { ...meta, priceEtb: PRO_PRICE_ETB };
+          }
+        }
+        cachedState.courseMeta = nextCourseMeta;
+        cachedState.feePlans = cachedState.feePlans.map((fp) =>
+          fp.amount === 218 ? { ...fp, amount: PRO_PRICE_ETB } : fp,
+        );
+        cachedState.paymentReminders = cachedState.paymentReminders.map((r) =>
+          r.amountDue === 218 ? { ...r, amountDue: PRO_PRICE_ETB } : r,
+        );
+        cachedState.migratedLegacy218Price = true;
+        migrated218 = true;
+      }
       // Ensure owner permissions remain unrestricted
       for (const mod of ALL_PERMISSION_MODULES) {
         cachedState.rolePermissions.owner[mod] = {
@@ -482,6 +501,9 @@ function ensureWorkspaceLoaded(): OwnerWorkspaceState {
           export: true,
           approve: true,
         };
+      }
+      if (migrated218) {
+        persistWorkspaceState(cachedState);
       }
       return cachedState;
     }

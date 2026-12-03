@@ -719,6 +719,7 @@ export interface OwnerWorkspaceState {
   subjects: SubjectRecord[];
   courseMeta: Record<string, CourseExtensionMeta>;
   courseOrder?: string[];
+  migratedLegacy218Price?: boolean;
   timetables: TimetableSlot[];
   attendance: AttendanceRecord[];
   attendanceDisputes: AttendanceDispute[];

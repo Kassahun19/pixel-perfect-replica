@@ -3,11 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "./Logo";
 import { settingsQuery } from "@/lib/queries";
+import { cn } from "@/lib/utils";
 
-export function SiteFooter() {
+export function SiteFooter({ className }: { className?: string }) {
   const { data: s } = useQuery(settingsQuery);
   return (
-    <footer className="relative mt-20 border-t border-white/12 bg-[#050818]/75 text-[#8f98c2]">
+    <footer className={cn("relative mt-20 border-t border-white/12 bg-[#050818]/75 text-[#8f98c2]", className)}>
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:px-6 md:grid-cols-4">
         <div className="md:col-span-2">
           <Logo />

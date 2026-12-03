@@ -18,7 +18,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { displayName } from "@/lib/auth";
-import { formatETB } from "@/lib/access";
+import { PRO_PRICE_ETB, formatETB } from "@/lib/access";
 import { downloadCsv, downloadExcelXls } from "@/lib/export";
 import { computeFeeBalance, summarizeFees } from "@/lib/owner/logic";
 import type { FeePlan, InvoiceRecord } from "@/lib/owner/types";
@@ -108,7 +108,7 @@ export function FeesPaymentsModule({ data }: { data: OwnerDataHandle }) {
                     studentId: students[0]?.id ?? db.profiles[0]?.id ?? "",
                     courseId: db.courses[0]?.id ?? null,
                     title: "Course Tuition Fee",
-                    amount: 218,
+                    amount: PRO_PRICE_ETB,
                     discount: 0,
                     paidAmount: 0,
                     dueDate: new Date().toISOString().slice(0, 10),
@@ -459,9 +459,9 @@ export function InvoicesReceiptsModule({ data }: { data: OwnerDataHandle }) {
   const [form, setForm] = useState({
     studentId: db.profiles[0]?.id ?? "",
     courseId: db.courses[0]?.id ?? "",
-    subtotal: "218",
+    subtotal: String(PRO_PRICE_ETB),
     discount: "0",
-    paidAmount: "218",
+    paidAmount: String(PRO_PRICE_ETB),
     status: "paid" as InvoiceRecord["status"],
     dueDate: new Date().toISOString().slice(0, 10),
     paymentMethod: "Telebirr",

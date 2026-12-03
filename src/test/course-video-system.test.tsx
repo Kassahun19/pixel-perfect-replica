@@ -530,7 +530,7 @@ describe("Course Video Server Storage, Authorization & Signed Range Streaming", 
     await sb.from("payments").insert({
       user_id: paidStudentId,
       course_id: courseId,
-      amount: 218,
+      amount: 1000,
       currency: "ETB",
       method: "Telebirr",
       reference: "FT-VIDEO-001",

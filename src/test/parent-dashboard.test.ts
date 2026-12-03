@@ -65,7 +65,7 @@ function makeWorkspace(): OwnerWorkspaceState {
     courseMeta: {
       "course-1": {
         courseId: "course-1",
-        priceEtb: 218,
+        priceEtb: 1000,
         enrollmentMode: "open",
         maxCapacity: 50,
         classSectionId: "cls-a",
@@ -180,7 +180,7 @@ function makeWorkspace(): OwnerWorkspaceState {
         studentId: "child-1",
         courseId: "course-1",
         title: "Term 1 Tuition",
-        amount: 218,
+        amount: 1000,
         discount: 0,
         paidAmount: 0,
         dueDate: "2026-12-10",

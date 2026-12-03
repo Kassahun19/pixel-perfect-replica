@@ -250,11 +250,11 @@ describe("Attendance, Grades, Finance & Utilities", () => {
   });
 
   it("calculates fee balances, invoice numbers, secret masks, and pagination", () => {
-    expect(computeFeeBalance(218, 18, 100)).toBe(100);
-    expect(computeFeeStatus(218, 18, 200, "2026-12-31", "2026-11-26")).toBe("paid");
-    expect(computeFeeStatus(218, 0, 100, "2026-12-31", "2026-11-26")).toBe("partial");
-    expect(computeFeeStatus(218, 0, 0, "2026-12-31", "2026-11-26")).toBe("unpaid");
-    expect(computeFeeStatus(218, 0, 0, "2026-11-01", "2026-11-26")).toBe("overdue");
+    expect(computeFeeBalance(1000, 100, 400)).toBe(500);
+    expect(computeFeeStatus(1000, 100, 900, "2026-12-31", "2026-11-26")).toBe("paid");
+    expect(computeFeeStatus(1000, 0, 400, "2026-12-31", "2026-11-26")).toBe("partial");
+    expect(computeFeeStatus(1000, 0, 0, "2026-12-31", "2026-11-26")).toBe("unpaid");
+    expect(computeFeeStatus(1000, 0, 0, "2026-11-01", "2026-11-26")).toBe("overdue");
 
     expect(nextInvoiceNumber(["INV-2026-0001", "INV-2026-0009"], 2026)).toBe("INV-2026-0010");
     expect(maskSecret("AIzaSySuperSecretKey9876")).toBe("••••••••9876");
@@ -440,7 +440,7 @@ describe("Server Store Mutations & Permission Mapping", () => {
         payload: {
           studentId: "stu-1",
           feePlanId: null,
-          amountDue: 218,
+          amountDue: 1000,
           channel: "notification",
           note: "Tuition due",
         },
