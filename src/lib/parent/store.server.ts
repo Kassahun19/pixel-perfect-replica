@@ -354,7 +354,7 @@ export function scopeWorkspaceForParent(
   for (const [cid, meta] of Object.entries(workspace.courseMeta)) {
     courseMeta[cid] = {
       courseId: meta.courseId,
-      pricingType: meta.pricingType,
+      ...(meta.pricingType !== undefined ? { pricingType: meta.pricingType } : {}),
       priceEtb: meta.priceEtb,
       enrollmentMode: meta.enrollmentMode,
       maxCapacity: meta.maxCapacity,

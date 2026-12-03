@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Loader2, MailCheck } from "lucide-react";
 import { z } from "zod";
 import { AuthShell } from "@/components/site/AuthShell";
+import { GoogleAuthButton } from "@/components/site/GoogleAuthButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,6 +98,12 @@ function Register() {
 
   return (
     <AuthShell title="Create your account" subtitle="Start free. Watch 1 preview video in every course.">
+      <GoogleAuthButton label="Sign up with Google" disabled={busy} />
+      <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        <span>or</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">

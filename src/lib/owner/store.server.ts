@@ -441,7 +441,10 @@ function ensureWorkspaceLoaded(): OwnerWorkspaceState {
       ) {
         mergedRolePerms.parent = fallback.rolePermissions.parent;
       }
-      cachedState = {
+      const nextCourseOrder = Array.isArray(parsed.courseOrder)
+        ? parsed.courseOrder.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+        : fallback.courseOrder;
+      const nextState: OwnerWorkspaceState = {
         ...fallback,
         ...parsed,
         rolePermissions: mergedRolePerms,
@@ -469,31 +472,29 @@ function ensureWorkspaceLoaded(): OwnerWorkspaceState {
         profileCorrectionRequests:
           parsed.profileCorrectionRequests ?? fallback.profileCorrectionRequests,
         childLinkRequests: parsed.childLinkRequests ?? fallback.childLinkRequests,
-        courseOrder: Array.isArray(parsed.courseOrder)
-          ? parsed.courseOrder.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
-          : fallback.courseOrder,
+        ...(nextCourseOrder !== undefined ? { courseOrder: nextCourseOrder } : {}),
       };
       let migrated218 = false;
       if (!parsed.migratedLegacy218Price) {
-        const nextCourseMeta = { ...cachedState.courseMeta };
+        const nextCourseMeta = { ...nextState.courseMeta };
         for (const [cid, meta] of Object.entries(nextCourseMeta)) {
           if (meta && meta.pricingType !== "free" && meta.priceEtb === 218) {
             nextCourseMeta[cid] = { ...meta, priceEtb: PRO_PRICE_ETB };
           }
         }
-        cachedState.courseMeta = nextCourseMeta;
-        cachedState.feePlans = cachedState.feePlans.map((fp) =>
+        nextState.courseMeta = nextCourseMeta;
+        nextState.feePlans = nextState.feePlans.map((fp) =>
           fp.amount === 218 ? { ...fp, amount: PRO_PRICE_ETB } : fp,
         );
-        cachedState.paymentReminders = cachedState.paymentReminders.map((r) =>
+        nextState.paymentReminders = nextState.paymentReminders.map((r) =>
           r.amountDue === 218 ? { ...r, amountDue: PRO_PRICE_ETB } : r,
         );
-        cachedState.migratedLegacy218Price = true;
+        nextState.migratedLegacy218Price = true;
         migrated218 = true;
       }
       // Ensure owner permissions remain unrestricted
       for (const mod of ALL_PERMISSION_MODULES) {
-        cachedState.rolePermissions.owner[mod] = {
+        nextState.rolePermissions.owner[mod] = {
           view: true,
           create: true,
           edit: true,
@@ -502,10 +503,11 @@ function ensureWorkspaceLoaded(): OwnerWorkspaceState {
           approve: true,
         };
       }
+      cachedState = nextState;
       if (migrated218) {
-        persistWorkspaceState(cachedState);
+        persistWorkspaceState(nextState);
       }
-      return cachedState;
+      return nextState;
     }
   } catch (err) {
     console.warn("[owner-store] Failed to read workspace file, reinitializing defaults:", err);

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { z } from "zod";
 import { AuthShell } from "@/components/site/AuthShell";
+import { GoogleAuthButton } from "@/components/site/GoogleAuthButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -82,6 +83,12 @@ function Login() {
 
   return (
     <AuthShell title="Welcome back" subtitle="Log in to continue your learning journey.">
+      <GoogleAuthButton disabled={busy} />
+      <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        <span>or</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="email" className="text-[15px]">Email</Label>

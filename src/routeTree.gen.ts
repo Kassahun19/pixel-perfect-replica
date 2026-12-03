@@ -19,6 +19,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as ApiGenerateCourseThumbnailRouteImport } from './routes/api/generate-course-thumbnail'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CoursesIndexRouteImport } from './routes/courses.index'
 import { Route as CoursesSlugRouteImport } from './routes/courses.$slug'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
@@ -90,6 +91,11 @@ const ApiGenerateCourseThumbnailRoute =
     path: '/api/generate-course-thumbnail',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CoursesIndexRoute = CoursesIndexRouteImport.update({
   id: '/courses/',
   path: '/courses/',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/api/generate-course-thumbnail': typeof ApiGenerateCourseThumbnailRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/courses/': typeof CoursesIndexRoute
   '/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/generate-course-thumbnail': typeof ApiGenerateCourseThumbnailRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/courses': typeof CoursesIndexRoute
   '/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/api/generate-course-thumbnail': typeof ApiGenerateCourseThumbnailRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/courses/': typeof CoursesIndexRoute
   '/_authenticated/dashboard/payments': typeof AuthenticatedDashboardPaymentsRoute
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/dashboard'
     | '/api/generate-course-thumbnail'
+    | '/auth/callback'
     | '/courses/$slug'
     | '/courses/'
     | '/dashboard/payments'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/api/generate-course-thumbnail'
+    | '/auth/callback'
     | '/courses/$slug'
     | '/courses'
     | '/dashboard/payments'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/dashboard'
     | '/api/generate-course-thumbnail'
+    | '/auth/callback'
     | '/courses/$slug'
     | '/courses/'
     | '/_authenticated/dashboard/payments'
@@ -395,6 +407,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiGenerateCourseThumbnailRoute: typeof ApiGenerateCourseThumbnailRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   CoursesSlugRoute: typeof CoursesSlugRoute
   CoursesIndexRoute: typeof CoursesIndexRoute
   ApiAiEvaluateSubmissionRoute: typeof ApiAiEvaluateSubmissionRoute
@@ -484,6 +497,13 @@ declare module '@tanstack/react-router' {
       path: '/api/generate-course-thumbnail'
       fullPath: '/api/generate-course-thumbnail'
       preLoaderRoute: typeof ApiGenerateCourseThumbnailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/courses/': {
@@ -668,6 +688,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiGenerateCourseThumbnailRoute: ApiGenerateCourseThumbnailRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   CoursesSlugRoute: CoursesSlugRoute,
   CoursesIndexRoute: CoursesIndexRoute,
   ApiAiEvaluateSubmissionRoute: ApiAiEvaluateSubmissionRoute,

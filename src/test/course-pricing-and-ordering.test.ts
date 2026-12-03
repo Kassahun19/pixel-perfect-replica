@@ -306,7 +306,7 @@ describe("Server Store Pricing & Drag-and-Drop Order Persistence", () => {
       courseId: freeCourse.id,
       courseInstructorId: freeCourse.instructor_id ?? null,
       courseStatus: "published",
-      storagePath: null,
+      storagePath: "",
       mimeType: "video/mp4",
       fileSizeBytes: null,
       durationSeconds: 180,
@@ -331,7 +331,7 @@ describe("Server Store Pricing & Drag-and-Drop Order Persistence", () => {
             }),
           };
         }
-        return mockSb.from(table);
+        return mockSb.from(table as never);
       },
     };
 
