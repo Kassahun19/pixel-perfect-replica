@@ -1,7 +1,7 @@
 # Ezana Academy roadmap
 
 - [x] Google sign-in buttons and public callback page
-- [ ] Enable Google sign-in in external Supabase — waiting for owner to configure Google client ID/secret and allowed redirect URLs
+- [x] Enable Google sign-in in external Supabase — owner confirmed configuration; Google button reaches accounts.google.com (account sign-in and dashboard return require the user's Google session)
 
 - [x] Homepage: replace placeholder totals with database learner/course counts and genuine rating data
 - [x] Dashboard lists: consistent row limits, filtering, and pagination across roles
