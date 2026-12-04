@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Google sign-in uses Supabase Auth and a public same-origin callback before dashboard navigation; external provider credentials are configured in Supabase, not browser code.
 - Homepage statistics use a server-only aggregate RPC; never expose private rows or fabricate counts/ratings when data is unavailable.
 - Dashboard tables and repeated card lists use shared Table/ReviewList review controls; pre-paginated lists opt out and use Pager with a selectable row limit to avoid double pagination.
 - Course ratings are caller-owned, one per enrolled user/course, validated in both the server function and database; homepage averages come only from persisted ratings for published courses.

@@ -302,18 +302,24 @@ describe("Server Store Pricing & Drag-and-Drop Order Persistence", () => {
     // Playback check: Lesson #2+ of the free course plays for an unpaid student
     const freeLessonId = "free-course-lesson-2-test";
     upsertVideoMetadata({
+      id: freeLessonId,
       lessonId: freeLessonId,
+      lessonTitle: "Free lesson 2",
+      moduleTitle: "Free course",
+      originalFilename: "",
       courseId: freeCourse.id,
       courseInstructorId: freeCourse.instructor_id ?? null,
       courseStatus: "published",
       storagePath: "",
       mimeType: "video/mp4",
-      fileSizeBytes: null,
+      fileSize: 0,
       durationSeconds: 180,
       uploadedBy: "owner-1",
+      uploadedAt: new Date().toISOString(),
       published: true,
       isFreePreview: false,
       position: 2,
+      createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
 
