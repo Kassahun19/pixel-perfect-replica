@@ -8,6 +8,10 @@ export const Route = createFileRoute("/_authenticated/dashboard/payments")({
     meta: [
       { title: "Payment receipts — Ezana Academy" },
       { name: "description", content: "Review and manage Ezana Academy payment receipts." },
+      { property: "og:title", content: "Payment receipts — Ezana Academy" },
+      { property: "og:description", content: "Review and manage Ezana Academy payment receipts." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: DashboardPaymentsPage,

@@ -17,7 +17,7 @@ import { ListPagination, type ListPaginationProps } from "@/components/ui/list-p
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div data-motion-surface className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 className="text-3xl font-semibold md:text-4xl">{title}</h1>
         {description && <p className="mt-1.5 text-muted-foreground">{description}</p>}
@@ -43,20 +43,20 @@ export function StatCard({
   index?: number;
 }) {
   const tones = {
-    emerald: "bg-emerald-gradient text-white",
-    gold: "bg-gold-gradient text-[#1a1200]",
-    deep: "cosmic-card border-white/15 text-white",
+    emerald: "bg-emerald-gradient text-primary-foreground",
+    gold: "bg-gold-gradient text-gold-foreground",
+    deep: "cosmic-card text-foreground",
     plain: "cosmic-card text-card-foreground",
   };
   return (
     <div
-      className={cn("lift relative animate-fade-up overflow-hidden rounded-[20px] p-5 shadow-soft", tones[tone])}
+      className={cn("motion-stat motion-card lift relative animate-fade-up overflow-hidden rounded-[20px] p-5 shadow-soft", tones[tone])}
       style={{ animationDelay: `${index * 70}ms` }}
     >
       <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-current opacity-10" />
       <div className="flex items-start justify-between">
         <p className="text-sm font-bold opacity-85">{label}</p>
-        <Icon className="h-5 w-5 opacity-85" />
+        <Icon className="motion-stat-icon h-5 w-5 opacity-85" />
       </div>
       <p className="mt-3 font-display text-3xl font-black tabular-nums">{value}</p>
       {hint && <p className="mt-1 text-xs opacity-75">{hint}</p>}
@@ -217,7 +217,7 @@ export function SidebarMenuNav({
         aria-label={ariaLabel}
         onScroll={syncScrollState}
         className={cn(
-          "sidebar-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-scroll overscroll-contain pr-1.5",
+          "motion-menu sidebar-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-scroll overscroll-contain pr-1.5",
           className,
         )}
       >

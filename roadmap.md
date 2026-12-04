@@ -1,5 +1,7 @@
 # Ezana Academy roadmap
 
+- [x] Site-wide visual polish: card entrances, floating accents, dashboard menu transitions, and reduced-motion support (public desktop/mobile verified; signed-in verification unavailable for external Supabase)
+
 - [x] Google sign-in buttons and public callback page
 - [x] Enable Google sign-in in external Supabase — owner confirmed configuration; Google button reaches accounts.google.com (account sign-in and dashboard return require the user's Google session)
 

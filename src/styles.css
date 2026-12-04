@@ -141,6 +141,10 @@
   --shadow-soft: 0 18px 40px rgba(0, 0, 0, 0.28);
   --shadow-elegant: 0 24px 60px -12px rgba(0, 0, 0, 0.55);
   --shadow-gold: 0 0 0 1px rgba(255, 255, 255, 0.35) inset, 0 10px 0 -4px #b96a00, 0 18px 44px rgba(255, 160, 0, 0.46);
+  --motion-border: color-mix(in oklch, var(--primary) 42%, var(--border));
+  --motion-elevation: 0 20px 44px -20px oklch(0.08 0.02 265 / 0.65), 0 0 0 1px color-mix(in oklch, var(--primary) 12%, transparent);
+  --motion-highlight: color-mix(in oklch, var(--gold) 12%, transparent);
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
@@ -189,7 +193,7 @@
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     line-height: 1.2;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
 }
 
@@ -544,7 +548,67 @@ details[open] .faq-answer {
   }
 }
 
+/* Shared motion: lift cards, not tables/forms or entire page layouts. */
+@keyframes content-arrive {
+  from { opacity: 0.65; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes suspended-icon {
+  0%, 100% { translate: 0 0; rotate: -3deg; }
+  50% { translate: 0 -3px; rotate: 3deg; }
+}
+.site-motion-root .motion-arrive {
+  animation: content-arrive 560ms var(--motion-ease) both;
+}
+.site-motion-root :is(.cosmic-card, .motion-card) {
+  transition: box-shadow 320ms var(--motion-ease), border-color 320ms ease, transform 320ms var(--motion-ease);
+}
+.site-motion-root .motion-stat-icon {
+  animation: suspended-icon 5.5s ease-in-out infinite;
+}
+.site-motion-root .motion-stat:nth-child(2n) .motion-stat-icon {
+  animation-delay: -2.5s;
+}
+.site-motion-root .motion-button {
+  transition-duration: 220ms;
+  transition-timing-function: var(--motion-ease);
+}
+.site-motion-root .motion-button:active:not(:disabled) {
+  scale: 0.97;
+}
+.site-motion-root :is(input, textarea, select) {
+  transition: border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
+}
+.site-motion-root .motion-menu :is(button, a) {
+  transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease, translate 220ms var(--motion-ease);
+}
+.site-motion-root .motion-menu :is(button, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-motion-root :is(.cosmic-card, .motion-card):hover {
+    border-color: var(--motion-border);
+    box-shadow: var(--motion-elevation);
+  }
+  .site-motion-root :is(a.cosmic-card, .motion-stat, .motion-card:not(:has(input, textarea, table, video, iframe))):hover {
+    transform: translateY(-4px);
+  }
+  .site-motion-root .motion-menu :is(button, a):hover:not(:disabled) {
+    translate: 2px 0;
+    box-shadow: inset 3px 0 0 var(--gold), inset 0 0 0 999px var(--motion-highlight);
+  }
+  .site-motion-root .motion-button:hover:not(:disabled) {
+    translate: 0 -1px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .site-motion-root :is(.motion-button, .motion-menu button, .motion-menu a, .motion-card, .cosmic-card) {
+    translate: none !important;
+    scale: none !important;
+    transform: none !important;
+  }
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
@@ -552,6 +616,12 @@ details[open] .faq-answer {
 }
 
 @media print {
+  .site-motion-root *, .site-motion-root *::before, .site-motion-root *::after {
+    animation: none !important;
+    transition: none !important;
+    translate: none !important;
+    transform: none !important;
+  }
   .cosmic-sky {
     display: none !important;
   }

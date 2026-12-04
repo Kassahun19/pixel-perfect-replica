@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Site-wide motion is progressive enhancement in SiteMotion and shared CSS; content stays visible, routes are never remounted for animation, and reduced-motion/print modes disable movement.
 - Google sign-in uses Supabase Auth and a public same-origin callback before dashboard navigation; external provider credentials are configured in Supabase, not browser code.
 - Homepage statistics use a server-only aggregate RPC; never expose private rows or fabricate counts/ratings when data is unavailable.
 - Dashboard tables and repeated card lists use shared Table/ReviewList review controls; pre-paginated lists opt out and use Pager with a selectable row limit to avoid double pagination.
